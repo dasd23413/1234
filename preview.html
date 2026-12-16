@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金匠小铺 · 外部模型预览</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14100c; color: #f4e3c1; font-family: system-ui, "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #c { display: block; width: 100vw; height: 100vh; }
+  .lbl { position: fixed; padding: 6px 10px; background: rgba(18,14,10,.72); border: 1px solid rgba(232,182,76,.45); border-radius: 6px; font-size: 13px; line-height: 1.5; pointer-events: none; }
+  .lbl b { color: #e8b64c; font-weight: 600; }
+  .lbl small { display: block; color: #b9a888; font-size: 11px; }
+  #tl { left: 12px; top: 12px; } #tr { left: calc(50% + 12px); top: 12px; }
+  #bl { left: 12px; top: calc(50% + 12px); } #br { left: calc(50% + 12px); top: calc(50% + 12px); }
+  #tip { position: fixed; right: 14px; bottom: 12px; font-size: 12px; color: #8f7d63; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="lbl" id="tl"></div><div class="lbl" id="tr"></div><div class="lbl" id="bl"></div><div class="lbl" id="br"></div>
+<div id="tip">Poly Haven CC0 资产预览 · 自动旋转</div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+import { GLTFLoader } from './GLTFLoader.js';
+import { RGBELoader } from './RGBELoader.js';
+
+const ITEMS = [
+  { id: 'desk_lamp_arm_01', name: '橙色摇臂台灯 desk_lamp_arm_01', slot: 'tl' },
+  { id: 'propane_torch_02', name: '丙烷喷枪 propane_torch_02', slot: 'tr' },
+  { id: 'cross_pein_hammer', name: '金工锤 cross_pein_hammer', slot: 'bl' }
+];
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0x1a1510);
+// 环境反射：优先 1k HDRI，失败退化为暖色渐变
+try {
+  const hdr = await new RGBELoader().loadAsync('./assets/hdri/studio_small_03_1k.hdr');
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer);
+  envScene.environment = pm.fromEquirectangular(hdr).texture;
+} catch (e) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#fff4dc'); gr.addColorStop(.5, '#8a6a44'); gr.addColorStop(1, '#120d09');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  envScene.environment = pm.fromEquirectangular(tex).texture;
+}
+
+const loader = new GLTFLoader();
+const items = [];
+for (const it of ITEMS) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1b1611);
+  scene.environment = envScene.environment;
+  scene.add(new THREE.HemisphereLight(0xfff0da, 0x2a1d12, 0.6));
+  const key = new THREE.DirectionalLight(0xfff1dd, 2.2); key.position.set(3, 5, 4); scene.add(key);
+  const cam = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+  const pivot = new THREE.Group();
+  scene.add(pivot);
+  let info = '';
+  try {
+    const gltf = await loader.loadAsync('./assets/models/' + it.id + '/' + it.id + '.gltf');
+    const obj = gltf.scene;
+    pivot.add(obj);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const ctr = box.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    obj.position.sub(ctr);
+    pivot.scale.setScalar(2 / maxDim);
+    const d = 3.6;
+    cam.position.set(0, 1.1, d);
+    cam.lookAt(0, 0, 0);
+    let tris = 0, meshes = 0;
+    obj.traverse(o => { if (o.isMesh) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+    info = `<small>${meshes} mesh · ${Math.round(tris / 1000)}k 三角面 · ${size.x.toFixed(2)}×${size.y.toFixed(2)}×${size.z.toFixed(2)} m</small>`;
+  } catch (e) {
+    info = '<small style="color:#d9826a">模型未下载完成：' + it.id + '</small>';
+    cam.position.set(0, 1, 4); cam.lookAt(0, 0, 0);
+  }
+  document.getElementById(it.slot).innerHTML = `<b>${it.name}</b>${info}`;
+  items.push({ scene, cam, pivot });
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+}
+resize(); addEventListener('resize', resize);
+
+const slots = [[0, .5, .5, .5], [.5, .5, .5, .5], [0, 0, .5, .5], [.5, 0, .5, .5]];
+function tick(t) {
+  const w = innerWidth, h = innerHeight;
+  renderer.setScissorTest(true);
+  for (let i = 0; i < items.length; i++) {
+    const [x, y, wf, hf] = slots[i];
+    const r = { x: x * w, y: y * h, w: wf * w, h: hf * h };
+    renderer.setViewport(r.x, r.y, r.w, r.h);
+    renderer.setScissor(r.x, r.y, r.w, r.h);
+    const it = items[i];
+    it.cam.aspect = r.w / r.h; it.cam.updateProjectionMatrix();
+    it.pivot.rotation.y = t * 0.00045 + i * 1.2;
+    renderer.render(it.scene, it.cam);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+window.__previewReady = true;
+</script>
+</body>
+</html>
