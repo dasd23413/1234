@@ -133,11 +133,23 @@ export function createScene3D(THREE, container, craft, CFG) {
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(46, 18, 0.6), wallMat);
   backWall.position.set(0, 4.2, -11.2); shopRoom.add(backWall);
 
-  // 落地玻璃窗框（左后方采光）
+  // 落地玻璃窗框（左后方采光 + 日光窗景纹理 + 窗格分割）
   const winFrame = new THREE.Mesh(new THREE.BoxGeometry(8.6, 8.2, 0.35), slateMat);
   winFrame.position.set(-10.5, 4.8, -10.8); shopRoom.add(winFrame);
-  const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 7.4), new THREE.MeshBasicMaterial({ color: 0xdff2ff }));
+  const winCv = document.createElement('canvas'); winCv.width = 256; winCv.height = 256;
+  const wgx = winCv.getContext('2d');
+  const wGrad = wgx.createLinearGradient(0, 0, 0, 256);
+  wGrad.addColorStop(0, '#c7e6fb'); wGrad.addColorStop(0.6, '#eaf5fc'); wGrad.addColorStop(1, '#f7efe2');
+  wgx.fillStyle = wGrad; wgx.fillRect(0, 0, 256, 256);
+  wgx.fillStyle = 'rgba(255,255,255,0.28)';
+  wgx.beginPath(); wgx.moveTo(0, 40); wgx.lineTo(130, 0); wgx.lineTo(200, 0); wgx.lineTo(0, 140); wgx.closePath(); wgx.fill();
+  const winTex = new THREE.CanvasTexture(winCv); winTex.colorSpace = THREE.SRGBColorSpace;
+  const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 7.4), new THREE.MeshBasicMaterial({ map: winTex }));
   winGlass.position.set(-10.5, 4.8, -10.6); shopRoom.add(winGlass);
+  const winMullV = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.4, 0.14), slateMat);
+  winMullV.position.set(-10.5, 4.8, -10.52); shopRoom.add(winMullV);
+  const winMullH = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.18, 0.14), slateMat);
+  winMullH.position.set(-10.5, 5.2, -10.52); shopRoom.add(winMullH);
 
   // 前台接待木质吧台（分隔顾客区与你的维修台）
   const counterGrp = new THREE.Group();
@@ -254,118 +266,200 @@ export function createScene3D(THREE, container, craft, CFG) {
   lampLight.position.set(5.8, 5.8, -1.4);
   scene.add(lampLight);
 
-  // ---- 玻璃展示柜（左侧靠墙陈列柜）----
-  const showcaseGrp = new THREE.Group();
-  showcaseGrp.position.set(-7.6, GROUND - 0.1, -2.4);
-  showcaseGrp.rotation.y = 0.36;
-  scene.add(showcaseGrp);
+  // ---- 左侧精工陈列墙架（简洁氛围装饰，无展柜备货交互） ----
+  const decorShelfGrp = new THREE.Group();
+  decorShelfGrp.position.set(-6.8, GROUND - 0.1, -2.9);
+  decorShelfGrp.rotation.y = 0.34;
+  scene.add(decorShelfGrp);
 
-  const cabBase = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 2.5), woodOakMat);
-  cabBase.position.y = 0.21; showcaseGrp.add(cabBase);
-  const cabTop = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 2.5), woodOakMat);
-  cabTop.position.y = 3.0; showcaseGrp.add(cabTop);
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xeaf6ff, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0.05,
-    envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide
+  const shelfBase = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.38, 2.2), woodOakMat);
+  shelfBase.position.y = 0.19; decorShelfGrp.add(shelfBase);
+  const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 2.2), woodOakMat);
+  shelfTop.position.y = 2.85; decorShelfGrp.add(shelfTop);
+  const pillarGeo = new THREE.BoxGeometry(0.08, 2.45, 0.08);
+  [[-2.8, 1.02], [2.8, 1.02], [-2.8, -1.02], [2.8, -1.02]].forEach(([px, pz]) => {
+    const pil = new THREE.Mesh(pillarGeo, brassMat); pil.position.set(px, 1.62, pz); decorShelfGrp.add(pil);
   });
-  const cabGlassFront = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.46), glassMat);
-  cabGlassFront.position.set(0, 1.68, 1.2); showcaseGrp.add(cabGlassFront);
-  const pillarGeo = new THREE.BoxGeometry(0.08, 2.55, 0.08);
-  [[-3.12, 1.18], [3.12, 1.18], [-3.12, -1.18], [3.12, -1.18]].forEach(([px, pz]) => {
-    const pil = new THREE.Mesh(pillarGeo, brassMat); pil.position.set(px, 1.7, pz); showcaseGrp.add(pil);
-  });
+  const bustBase = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.25, 24), slateMat);
+  bustBase.position.set(-1.3, 0.50, 0); decorShelfGrp.add(bustBase);
+  const bustNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.95, 24), new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.85 }));
+  bustNeck.position.set(-1.3, 1.08, 0); decorShelfGrp.add(bustNeck);
+  const bustRing = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.028, 12, 32), goldPolishMat);
+  bustRing.rotation.x = Math.PI / 2 + 0.18; bustRing.position.set(-1.3, 1.05, 0.05); decorShelfGrp.add(bustRing);
 
-  const showcaseSlots = [];
-  const slotX = [-1.95, 0, 1.95];
-  for (let i = 0; i < 3; i++) {
-    const sg = new THREE.Group();
-    sg.position.set(slotX[i], 0.42, 0);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.64, 0.34, 28), new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.5 }));
-    ped.position.y = 0.17; sg.add(ped);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.03, 8, 36), brassMat);
-    rim.rotation.x = Math.PI / 2; rim.position.y = 0.34; sg.add(rim);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.09, 20, 64), goldPolishMat);
-    ring.position.y = 0.88; ring.visible = false; sg.add(ring);
-    const lockPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 20), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
-    lockPlate.position.y = 0.36; sg.add(lockPlate);
-    showcaseGrp.add(sg);
-    showcaseSlots.push({ group: sg, ped, rim, ring, lockPlate });
+  const certFrame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.75, 0.12), woodOakMat);
+  certFrame.position.set(1.25, 1.26, -0.35); certFrame.rotation.x = -0.18; decorShelfGrp.add(certFrame);
+  const certInner = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.45), new THREE.MeshStandardMaterial({ color: 0xfef9ec, roughness: 0.7 }));
+  certInner.position.set(1.25, 1.27, -0.28); certInner.rotation.x = -0.18; decorShelfGrp.add(certInner);
+  const certSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 20), brassMat);
+  certSeal.rotation.x = Math.PI / 2 - 0.18; certSeal.position.set(1.5, 0.82, -0.20); decorShelfGrp.add(certSeal);
+
+  function buildJewelrySet(mat) {
+    const grp = new THREE.Group();
+    // 1. 手镯 bangle（纤细流线手镯 + 内沿珠边）
+    const gBangle = new THREE.Group();
+    gBangle.add(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.048, 18, 56), mat));
+    const bangleBead = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.013, 8, 48), mat);
+    gBangle.add(bangleBead);
+    grp.add(gBangle);
+
+    // 2. 戒指 ring（精致细圈 + 戒肩 + 八角戒托 + 刻面主顶）
+    const gRing = new THREE.Group();
+    gRing.add(new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.040, 16, 44), mat));
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.062, 0.055, 8), mat);
+    bezel.position.set(0, 0.24, 0); gRing.add(bezel);
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), mat);
+    crown.scale.set(1.1, 0.65, 1.1); crown.position.set(0, 0.28, 0); gRing.add(crown);
+    gRing.visible = false; grp.add(gRing);
+
+    // 3. 耳钉 stud（成对四爪包镶圆弧耳钉 + 蝴蝶扣背针）
+    const gStud = new THREE.Group();
+    [-0.17, 0.17].forEach((sx) => {
+      const sg = new THREE.Group(); sg.position.set(sx, 0, 0);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), mat);
+      cap.rotation.x = Math.PI / 2; sg.add(cap);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.020, 10, 24), mat);
+      sg.add(rim);
+      for (let p = 0; p < 4; p++) {
+        const pa = (p / 4) * Math.PI * 2 + Math.PI / 4;
+        const prong = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), mat);
+        prong.position.set(Math.cos(pa) * 0.095, Math.sin(pa) * 0.095, 0.035);
+        sg.add(prong);
+      }
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.18, 8), mat);
+      pin.rotation.x = Math.PI / 2; pin.position.z = -0.09; sg.add(pin);
+      const clutch = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.024, 12), mat);
+      clutch.rotation.x = Math.PI / 2; clutch.position.z = -0.15; sg.add(clutch);
+      gStud.add(sg);
+    });
+    gStud.visible = false; grp.add(gStud);
+
+    // 4. 耳环 earring（成对流线 C 圈 + 耳扣 + 垂坠水滴金珠）
+    const gEarring = new THREE.Group();
+    [-0.20, 0.20].forEach((ex) => {
+      const eg = new THREE.Group(); eg.position.set(ex, 0, 0);
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 14, 36, Math.PI * 1.65), mat);
+      hoop.rotation.z = -Math.PI * 0.32; eg.add(hoop);
+      const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8), mat);
+      hook.position.set(0, 0.18, 0); hook.rotation.z = 0.55; eg.add(hook);
+      const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 1), mat);
+      drop.scale.set(0.75, 1.35, 0.75); drop.position.set(0, -0.25, 0); eg.add(drop);
+      gEarring.add(eg);
+    });
+    gEarring.visible = false; grp.add(gEarring);
+
+    // 5. 吊坠 pendant（精雕八角牌面 + 外圈亮金包边 + 瓜子扣）
+    const gPendant = new THREE.Group();
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.055, 8), mat);
+    tag.rotation.x = Math.PI / 2; gPendant.add(tag);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.022, 10, 8), mat);
+    frame.rotation.z = Math.PI / 8; gPendant.add(frame);
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.018, 10, 24), mat);
+    bail.position.set(0, 0.27, 0); gPendant.add(bail);
+    gPendant.visible = false; grp.add(gPendant);
+
+    const parts = { bangle: gBangle, ring: gRing, stud: gStud, earring: gEarring, pendant: gPendant };
+    return {
+      grp,
+      set(cat, m, wScale) {
+        const key = parts[cat] ? cat : 'bangle';
+        for (const k of Object.keys(parts)) parts[k].visible = (k === key);
+        if (m) grp.traverse((o) => { if (o.isMesh) o.material = m; });
+        const ws = wScale || 1;
+        parts[key].scale.set(1, 1, key === 'bangle' || key === 'ring' ? ws : 1);
+      }
+    };
   }
 
-  // ---- 柜台前的 3D 顾客模型（走入动画 + 情绪点头/摇头 + 排队候客）----
+  // ---- 柜台前的 3D 顾客模型（圆润肩线 + 垂臂手掌 + 表情 + 走入/队列动画）----
   const custGrp = new THREE.Group();
-  custGrp.position.set(0, -1.5, -6.4);
+  custGrp.position.set(0, -1.15, -6.55);
   scene.add(custGrp);
-  const custCoatMat = new THREE.MeshStandardMaterial({ color: 0x3b5998, roughness: 0.62 });
-  const custAccentMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
-  const custSkinMat = new THREE.MeshStandardMaterial({ color: 0xf3cbb0, roughness: 0.6 });
+  const custCoatMat = new THREE.MeshStandardMaterial({ color: 0x3b5998, roughness: 0.58 });
+  const custAccentMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+  const custSkinMat = new THREE.MeshStandardMaterial({ color: 0xf4ccb0, roughness: 0.56 });
   const custHairMat = new THREE.MeshStandardMaterial({ color: 0x261d18, roughness: 0.72 });
 
-  const custTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.02, 2.5, 24), custCoatMat);
-  custTorso.position.y = 1.45; custGrp.add(custTorso);
-  const custCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.52, 0.5, 20), custAccentMat);
-  custCollar.position.set(0, 2.55, 0.18); custGrp.add(custCollar);
+  const custTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.88, 2.35, 24), custCoatMat);
+  custTorso.position.y = 1.35; custGrp.add(custTorso);
+  const custShoulderDome = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), custCoatMat);
+  custShoulderDome.scale.set(1.02, 0.42, 0.84);
+  custShoulderDome.position.y = 2.50; custGrp.add(custShoulderDome);
+  const custNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.32, 16), custSkinMat);
+  custNeck.position.y = 2.86; custGrp.add(custNeck);
+  const custCollar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 12, 28), custAccentMat);
+  custCollar.rotation.x = Math.PI / 2; custCollar.position.set(0, 2.68, 0.04); custGrp.add(custCollar);
 
   const custHeadGrp = new THREE.Group();
-  custHeadGrp.position.set(0, 3.35, 0);
+  custHeadGrp.position.set(0, 3.38, 0);
   custGrp.add(custHeadGrp);
-  const custHead = new THREE.Mesh(new THREE.SphereGeometry(0.64, 24, 20), custSkinMat);
+  const custHead = new THREE.Mesh(new THREE.SphereGeometry(0.56, 24, 20), custSkinMat);
   custHeadGrp.add(custHead);
-  const custHair = new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), custHairMat);
-  custHair.position.set(0, 0.07, -0.05); custHair.rotation.x = -0.22; custHeadGrp.add(custHair);
-  const eyeGeo = new THREE.SphereGeometry(0.065, 10, 10);
+  const custHair = new THREE.Mesh(new THREE.SphereGeometry(0.60, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), custHairMat);
+  custHair.position.set(0, 0.06, -0.04); custHair.rotation.x = -0.22; custHeadGrp.add(custHair);
+  const eyeGeo = new THREE.SphereGeometry(0.055, 10, 10);
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.2, 0.03, 0.56); custHeadGrp.add(eyeL);
-  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.2, 0.03, 0.56); custHeadGrp.add(eyeR);
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.18, 0.02, 0.50); custHeadGrp.add(eyeL);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.18, 0.02, 0.50); custHeadGrp.add(eyeR);
+  const browGeo = new THREE.BoxGeometry(0.14, 0.032, 0.04);
+  const browL = new THREE.Mesh(browGeo, custHairMat); browL.position.set(-0.18, 0.14, 0.50); custHeadGrp.add(browL);
+  const browR = new THREE.Mesh(browGeo, custHairMat); browR.position.set(0.18, 0.14, 0.50); custHeadGrp.add(browR);
+  const mouthMesh = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0xa15a4a }));
+  mouthMesh.rotation.z = Math.PI; mouthMesh.position.set(0, -0.14, 0.52); custHeadGrp.add(mouthMesh);
 
-  const armGeo = new THREE.CapsuleGeometry(0.20, 1.05, 6, 12);
+  const armJointGeo = new THREE.SphereGeometry(0.18, 14, 12);
+  const armSleeveGeo = new THREE.CapsuleGeometry(0.155, 0.52, 6, 12);
+  const handGeo = new THREE.SphereGeometry(0.14, 12, 10);
   const custArmPivotL = new THREE.Group();
-  custArmPivotL.position.set(-0.98, 2.25, 0.08);
-  const armL = new THREE.Mesh(armGeo, custCoatMat); armL.position.set(0, -0.58, 0.24); armL.rotation.set(0.65, 0, 0.12);
-  custArmPivotL.add(armL); custGrp.add(custArmPivotL);
+  custArmPivotL.position.set(-0.80, 2.46, 0.02);
+  custArmPivotL.add(new THREE.Mesh(armJointGeo, custCoatMat));
+  const armL = new THREE.Mesh(armSleeveGeo, custCoatMat); armL.position.set(0, -0.34, 0); custArmPivotL.add(armL);
+  const handL = new THREE.Mesh(handGeo, custSkinMat); handL.position.set(0, -0.72, 0); custArmPivotL.add(handL);
+  custArmPivotL.rotation.z = -0.10;
+  custGrp.add(custArmPivotL);
 
   const custArmPivotR = new THREE.Group();
-  custArmPivotR.position.set(0.98, 2.25, 0.08);
-  const armR = new THREE.Mesh(armGeo, custCoatMat); armR.position.set(0, -0.58, 0.24); armR.rotation.set(0.65, 0, -0.12);
-  custArmPivotR.add(armR); custGrp.add(custArmPivotR);
+  custArmPivotR.position.set(0.80, 2.46, 0.02);
+  custArmPivotR.add(new THREE.Mesh(armJointGeo, custCoatMat));
+  const armR = new THREE.Mesh(armSleeveGeo, custCoatMat); armR.position.set(0, -0.34, 0); custArmPivotR.add(armR);
+  const handR = new THREE.Mesh(handGeo, custSkinMat); handR.position.set(0, -0.72, 0); custArmPivotR.add(handR);
+  custArmPivotR.rotation.z = 0.10;
+  custGrp.add(custArmPivotR);
 
   // 背景排队等候顾客池（最多 3 位在后台站立晃动）
   const queuePool = [];
-  const queueSpots = [[-3.8, -1.5, -8.1], [3.5, -1.5, -8.3], [-5.8, -1.5, -9.1]];
+  const queueSpots = [[-3.8, -1.15, -8.2], [3.6, -1.15, -8.3], [-5.6, -1.15, -9.1]];
   for (let i = 0; i < 3; i++) {
     const qg = new THREE.Group();
     qg.position.set(queueSpots[i][0], queueSpots[i][1], queueSpots[i][2]);
     qg.rotation.y = queueSpots[i][0] < 0 ? 0.35 : -0.35;
-    const qMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.68 });
-    const qt = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 2.35, 18), qMat);
-    qt.position.y = 1.4; qg.add(qt);
-    const qh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), custSkinMat);
-    qh.position.y = 3.15; qg.add(qh);
-    const qhr = new THREE.Mesh(new THREE.SphereGeometry(0.61, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), custHairMat);
-    qhr.position.set(0, 3.22, -0.04); qhr.rotation.x = -0.2; qg.add(qhr);
+    const qMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+    const qt = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.80, 2.2, 18), qMat);
+    qt.position.y = 1.3; qg.add(qt);
+    const qsd = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), qMat);
+    qsd.scale.set(1.02, 0.42, 0.84); qsd.position.y = 2.38; qg.add(qsd);
+    const qn = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.28, 12), custSkinMat);
+    qn.position.y = 2.72; qg.add(qn);
+    const qh = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 14), custSkinMat);
+    qh.position.y = 3.20; qg.add(qh);
+    const qhr = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), custHairMat);
+    qhr.position.set(0, 3.26, -0.04); qhr.rotation.x = -0.2; qg.add(qhr);
     qg.visible = false;
     scene.add(qg);
     queuePool.push({ grp: qg, coatMat: qMat, head: qh, spot: queueSpots[i] });
   }
 
-  // 柜台上的客户托盘（放着待修/定制样品圈）
-  const custTray = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 1.3), new THREE.MeshStandardMaterial({ color: 0x263240, roughness: 0.8 }));
-  custTray.position.set(0, 0.27, -4.4); scene.add(custTray);
-  const custSampleRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 16, 48), goldPolishMat);
-  custSampleRing.rotation.x = Math.PI / 2; custSampleRing.position.set(0, 0.38, -4.4); scene.add(custSampleRing);
-
-  // ---- 雇佣助手（站在右侧辅助工位）----
-  const staffGrp = new THREE.Group();
-  staffGrp.position.set(8.8, -1.5, -5.8);
-  staffGrp.rotation.y = -0.35;
-  const staffBody = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 2.35, 20), new THREE.MeshStandardMaterial({ color: 0x2d6a5c, roughness: 0.65 }));
-  staffBody.position.y = 1.4; staffGrp.add(staffBody);
-  const staffHead = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 16), custSkinMat);
-  staffHead.position.y = 3.15; staffGrp.add(staffHead);
-  const staffCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.28, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-  staffCap.position.y = 3.55; staffGrp.add(staffCap);
-  staffGrp.visible = false;
-  scene.add(staffGrp);
+  // 柜台上的客户托盘（深色外框 + 软绒垫 + 按品类切换的待修/定制样品）
+  const custTray = new THREE.Group();
+  const custTrayOuter = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.10, 1.35), new THREE.MeshStandardMaterial({ color: 0x263240, roughness: 0.72 }));
+  custTray.add(custTrayOuter);
+  const custTrayPad = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 1.08), new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.92 }));
+  custTrayPad.position.y = 0.05; custTray.add(custTrayPad);
+  custTray.position.set(0, 0.27, -4.35); scene.add(custTray);
+  const custSamplePreview = buildJewelrySet(goldPolishMat);
+  custSamplePreview.grp.rotation.x = Math.PI / 2 - 0.15;
+  custSamplePreview.grp.position.set(0, 0.42, -4.35);
+  scene.add(custSamplePreview.grp);
 
   // ---- 熔金感应坩埚 + 碎金堆 + 条模 + 过水盆 ----
   const crucible = new THREE.Group();
@@ -465,6 +559,177 @@ export function createScene3D(THREE, container, craft, CFG) {
   const steamGeo = new THREE.BufferGeometry(); const steamAttr = new THREE.BufferAttribute(steamPos, 3); steamAttr.setUsage(THREE.DynamicDrawUsage); steamGeo.setAttribute('position', steamAttr);
   const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.85, transparent: true, opacity: 0.72, depthWrite: false })); steam.frustumCulled = false; steam.visible = false; scene.add(steam);
 
+  // ---- 3D 磨损回收与提纯工作台装置（收取残渣 → 熔炼/淘洗/折现 → 999金锭回收） ----
+  const recTraysGrp = new THREE.Group();
+  recTraysGrp.visible = false;
+  scene.add(recTraysGrp);
+  const recTrayZ = [-1.35, 0.35, 2.05];
+  const recTrayItems = [];
+  const recTrayRings = [];
+  const trayRimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.24 });
+  const trayDishMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.65 });
+  const recAshMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.85, emissive: 0x92400e, emissiveIntensity: 0.08 });
+  for (let i = 0; i < 3; i++) {
+    const tg = new THREE.Group();
+    tg.position.set(-3.55, GROUND, recTrayZ[i]);
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.76, 0.14, 28), trayDishMat);
+    dish.position.y = 0.07; tg.add(dish);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.055, 10, 32), trayRimMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.14; tg.add(rim);
+    const pileMat = i === 0 ? goldPolishMat : (i === 1 ? goldIngotMat : recAshMat);
+    const pileGeo = i === 0
+      ? makePileGeo(0.62, 0.42, 6, 20, 101 + i)
+      : (i === 1 ? new THREE.ConeGeometry(0.62, 0.38, 24) : makePileGeo(0.60, 0.40, 7, 18, 307 + i));
+    const pile = new THREE.Mesh(pileGeo, pileMat);
+    pile.position.y = i === 1 ? 0.30 : 0.12;
+    tg.add(pile);
+    const glowRingMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.08, 32), glowRingMat);
+    glowRing.rotation.x = -Math.PI / 2; glowRing.position.y = 0.03;
+    tg.add(glowRing);
+    recTraysGrp.add(tg);
+    recTrayItems.push(pile);
+    recTrayRings.push({ mesh: glowRing, mat: glowRingMat });
+  }
+
+  // 3D 收料聚料铜斗（步骤1收集时的中心聚料盘）
+  const recCollectBowl = new THREE.Group();
+  const rcbOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.05, 0.72, 32, 1, true), brassMat);
+  rcbOuter.position.y = 0.36; recCollectBowl.add(rcbOuter);
+  const rcbBase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.10, 32), slateMat);
+  rcbBase.position.y = 0.05; recCollectBowl.add(rcbBase);
+  const rcbPile = new THREE.Mesh(makePileGeo(1.18, 0.68, 8, 28, 777), scrapMat);
+  rcbPile.position.y = 0.10; recCollectBowl.add(rcbPile);
+  recCollectBowl.position.set(0.35, GROUND, 0.35);
+  recCollectBowl.visible = false;
+  scene.add(recCollectBowl);
+
+  // 3D 扫金软毛刷（步骤1交互工具）
+  const sweepBrush = new THREE.Group();
+  const sbHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.5, 12), woodOakMat);
+  sbHandle.position.set(0.65, 1.55, 0); sbHandle.rotation.z = -0.45; sweepBrush.add(sbHandle);
+  const sbFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.35, 14), brassMat);
+  sbFerrule.position.set(0.12, 0.48, 0); sbFerrule.rotation.z = -0.45; sweepBrush.add(sbFerrule);
+  const sbBristle = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.22, 0.42, 16), new THREE.MeshStandardMaterial({ color: 0xf6d48a, roughness: 0.9 }));
+  sbBristle.position.set(-0.02, 0.18, 0); sbBristle.rotation.z = -0.45; sweepBrush.add(sbBristle);
+  sweepBrush.visible = false;
+  scene.add(sweepBrush);
+
+  // 3D 水洗淘金铜盘（步骤2 wash 模式）
+  const recWashGrp = new THREE.Group();
+  recWashGrp.position.set(0.35, GROUND, 0.45);
+  recWashGrp.visible = false;
+  scene.add(recWashGrp);
+  const copperMat = new THREE.MeshStandardMaterial({ color: 0xc26d38, metalness: 0.85, roughness: 0.34, side: THREE.DoubleSide });
+  const wbWall = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 1.35, 0.88, 40, 1, true), copperMat);
+  wbWall.position.y = 0.44; recWashGrp.add(wbWall);
+  const wbBottom = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.08, 36), new THREE.MeshStandardMaterial({ color: 0x7c3e1d, metalness: 0.72, roughness: 0.48 }));
+  wbBottom.position.y = 0.04; recWashGrp.add(wbBottom);
+  const wbRim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.09, 12, 44), copperMat);
+  wbRim.rotation.x = Math.PI / 2; wbRim.position.y = 0.88; recWashGrp.add(wbRim);
+
+  const swirlCv = document.createElement('canvas'); swirlCv.width = 256; swirlCv.height = 256;
+  const swx = swirlCv.getContext('2d');
+  swx.fillStyle = '#0ea5e9'; swx.fillRect(0, 0, 256, 256);
+  for (let a = 0; a < 4; a++) {
+    swx.save(); swx.translate(128, 128); swx.rotate((a * Math.PI) / 2);
+    swx.strokeStyle = 'rgba(224,242,254,0.55)'; swx.lineWidth = 6;
+    swx.beginPath();
+    for (let t = 0; t <= 24; t++) {
+      const f = t / 24, rad = f * 114, ang = f * Math.PI * 1.45;
+      if (t === 0) swx.moveTo(0, 0); else swx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    swx.stroke(); swx.restore();
+  }
+  const swirlTex = new THREE.CanvasTexture(swirlCv); swirlTex.colorSpace = THREE.SRGBColorSpace;
+  const recWaterDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.16, 1.95, 0.06, 40),
+    new THREE.MeshStandardMaterial({ map: swirlTex, color: 0x7dd3fc, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.78 })
+  );
+  recWaterDisc.position.y = 0.72; recWashGrp.add(recWaterDisc);
+
+  const recSlagFlakes = [];
+  for (let i = 0; i < 10; i++) {
+    const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), recAshMat);
+    recWashGrp.add(fl); recSlagFlakes.push(fl);
+  }
+  const recGoldGrains = [];
+  for (let i = 0; i < 9; i++) {
+    const gg = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), goldPolishMat);
+    const a = (i / 9) * Math.PI * 2;
+    gg.position.set(Math.cos(a) * (i === 0 ? 0 : 0.24), 0.14, Math.sin(a) * (i === 0 ? 0 : 0.24));
+    recWashGrp.add(gg); recGoldGrains.push(gg);
+  }
+
+  // 3D 冲洗搅棒（wash 模式工具）
+  const washWand = new THREE.Group();
+  const wwShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 2.6, 12), chromeMat);
+  wwShaft.position.set(0.55, 1.45, 0); wwShaft.rotation.z = -0.38; washWand.add(wwShaft);
+  const wwTip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.4 }));
+  wwTip.position.set(0, 0.12, 0); washWand.add(wwTip);
+  washWand.visible = false; scene.add(washWand);
+
+  // 3D 熔炼浮渣（refine 模式 crucible 顶部黑渣）+ 迷你金锭模槽 & 成品 999 金条
+  const recDrossGrp = new THREE.Group();
+  const recDrossPieces = [];
+  for (let i = 0; i < 6; i++) {
+    const dp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), recAshMat);
+    const a = (i / 6) * Math.PI * 2;
+    dp.position.set(Math.cos(a) * 0.62, 0.34, Math.sin(a) * 0.62);
+    recDrossGrp.add(dp); recDrossPieces.push(dp);
+  }
+  recDrossGrp.visible = false;
+  crucible.add(recDrossGrp);
+
+  const recMoldGrp = new THREE.Group();
+  const rmBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 1.5), moldMat);
+  rmBase.position.y = 0.22; recMoldGrp.add(rmBase);
+  const rmCav = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 0.96), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }));
+  rmCav.position.y = 0.38; recMoldGrp.add(rmCav);
+  const rmPool = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.20, 0.84), meltPoolMat.clone());
+  rmPool.position.y = 0.42; rmPool.visible = false; recMoldGrp.add(rmPool);
+  recMoldGrp.position.set(0.7, GROUND, 3.0);
+  recMoldGrp.visible = false;
+  scene.add(recMoldGrp);
+
+  // 成品 999 足金小金条（浇注冷却后浮起旋转展示）
+  const recIngotGrp = new THREE.Group();
+  const ingotGeo = new THREE.CylinderGeometry(0.45, 0.56, 0.32, 4);
+  ingotGeo.rotateY(Math.PI / 4);
+  ingotGeo.scale(1.65, 1.0, 0.88);
+  const ingotBar = new THREE.Mesh(ingotGeo, goldPolishMat);
+  recIngotGrp.add(ingotBar);
+  const stampCv = document.createElement('canvas'); stampCv.width = 128; stampCv.height = 64;
+  const stx = stampCv.getContext('2d');
+  stx.fillStyle = '#f4c45c'; stx.fillRect(0, 0, 128, 64);
+  stx.strokeStyle = '#92400e'; stx.lineWidth = 4; stx.strokeRect(4, 4, 120, 56);
+  stx.fillStyle = '#78350f'; stx.font = 'bold 28px sans-serif'; stx.textAlign = 'center'; stx.textBaseline = 'middle';
+  stx.fillText('AU 999', 64, 33);
+  const stampTex = new THREE.CanvasTexture(stampCv); stampTex.colorSpace = THREE.SRGBColorSpace;
+  const ingotLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.44), new THREE.MeshBasicMaterial({ map: stampTex }));
+  ingotLabel.rotation.x = -Math.PI / 2; ingotLabel.position.y = 0.165;
+  recIngotGrp.add(ingotLabel);
+  recIngotGrp.position.set(0.7, GROUND + 0.55, 3.0);
+  recIngotGrp.visible = false;
+  scene.add(recIngotGrp);
+
+  // 电子秤上的碎料堆 + 3D 金币弹出组（sell 模式）
+  const recScalePile = new THREE.Mesh(makePileGeo(0.95, 0.55, 7, 24, 555), scrapMat);
+  recScalePile.position.set(0, 0.84, 0);
+  recScalePile.visible = false;
+  // 稍后挂载到 scaleGrp 上
+
+  const recCoinsGrp = new THREE.Group();
+  const recCoins = [];
+  for (let i = 0; i < 6; i++) {
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.08, 20), goldPolishMat);
+    coin.rotation.x = Math.PI / 2;
+    recCoinsGrp.add(coin); recCoins.push(coin);
+  }
+  recCoinsGrp.position.set(0, GROUND + 1.0, 0);
+  recCoinsGrp.visible = false;
+  scene.add(recCoinsGrp);
+
   // ---- 特效粒子池：金粉 + 拉长火花 + 冲击波环 ----
   const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
   const dustDummy = new THREE.Object3D();
@@ -556,51 +821,163 @@ export function createScene3D(THREE, container, craft, CFG) {
     }
   }
   const _c = [0, 0, 0];
-  let meanH = 1, Lcur = L, Wcur = BASE_W;
+  let meanH = 1, Lcur = L, Wcur = BASE_W, curShape = 'ring';
 
   const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vn = new THREE.Vector3();
   const _contact = new THREE.Vector3(), _projVec = new THREE.Vector3(), _localVec = new THREE.Vector3();
   const _lookPos = new THREE.Vector3(), _camDesired = new THREE.Vector3(), _lookDesired = new THREE.Vector3(), _lookTarget = new THREE.Vector3(0, 1.5, -2.5);
   const _sparkTarget = new THREE.Vector3();
 
+  // 品类专属精细五金配件（吊坠瓜子扣+外边框、耳钉四爪+蝴蝶耳堵、耳环耳钩+水滴坠、戒指八角戒托）
+  const pendantBail = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.046, 12, 28), goldPolishMat);
+  pendantBail.visible = false; workGroup.add(pendantBail);
+
+  const pendantHalo = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.08, 8), goldPolishMat);
+  pendantHalo.rotation.x = -Math.PI / 2;
+  pendantHalo.visible = false; workGroup.add(pendantHalo);
+
+  const ringMount = new THREE.Group();
+  const rmBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.15, 8), goldPolishMat);
+  rmBezel.position.y = 0.07; ringMount.add(rmBezel);
+  const rmGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), goldPolishMat);
+  rmGem.scale.set(1.05, 0.62, 1.05); rmGem.position.y = 0.18; ringMount.add(rmGem);
+  ringMount.visible = false; workGroup.add(ringMount);
+
+  const studPost = new THREE.Group();
+  const studPin = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.56, 12), goldPolishMat);
+  studPin.position.y = -0.30; studPost.add(studPin);
+  const studClutch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 16), goldPolishMat);
+  studClutch.position.y = -0.38; studPost.add(studClutch);
+  const studProngs = [];
+  for (let p = 0; p < 4; p++) {
+    const pr = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), goldPolishMat);
+    studPost.add(pr); studProngs.push(pr);
+  }
+  studPost.visible = false; workGroup.add(studPost);
+
+  const earringWire = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.034, 10, 24, Math.PI * 1.15), goldPolishMat);
+  earringWire.visible = false; workGroup.add(earringWire);
+  const earringDrop = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 1), goldPolishMat);
+  earringDrop.scale.set(0.76, 1.38, 0.76);
+  earringDrop.visible = false; workGroup.add(earringDrop);
+
   function syncWork(bendP, craftRef) {
     const cr = craftRef || craft;
     const h = cr.h, temp = cr.temp, rough = cr.rough, burned = cr.burned;
     const egMap = cr.engraveMap, egMask = cr.engraveMask;
     const egDepthScale = (CFG.engrave && CFG.engrave.DEPTH) ? CFG.engrave.DEPTH : 0.068;
+    const cat = cr.catMeta ? cr.catMeta() : { id: 'bangle', shape: 'ring', lengthScale: 1, widthScale: 1, thickScale: 1 };
+    const shape = cat.shape || 'ring';
+    curShape = shape;
     const wScale = (cr.spec && cr.spec.widthScale) ? cr.spec.widthScale : 1.0;
-    Wcur = BASE_W * wScale;
+    const lScale = cat.lengthScale || 1.0;
+    const tScale = cat.thickScale || 1.0;
+    const Lcat = L * lScale;
+    Wcur = BASE_W * (cat.widthScale || 1.0) * wScale;
+    const Hcat = H0 * tScale;
     const targetH = 1 - ((cr.spec && cr.spec.targetReduce) ? cr.spec.targetReduce : CFG.hammer.TARGET_REDUCE);
 
     let sum = 0; for (let k = 0; k < N; k++) sum += h[k];
-    meanH = sum / N; cr.meanH = meanH; Lcur = L / meanH;
+    meanH = sum / N; cr.meanH = meanH; Lcur = Lcat / meanH;
     const p = bendP;
-    const A = Math.max(0.0001, p * Math.PI * 2);
-    const R = Lcur / A;
-    const czOff = R * (1 - p);
-    const yBase = p * Wcur / 2;
-    const closed = p >= 0.999;
 
-    for (let i = 0; i < NX; i++) {
-      let u = i / (NX - 1);
-      if (closed && i === NX - 1) u = 0;
-      const a = (u - 0.5) * A;
-      const cx = R * Math.sin(a), cz = czOff - R * Math.cos(a);
-      const rx = Math.sin(a), rz = -Math.cos(a);
-      const tdx = rx * p, tdy = 1 - p, tdz = rz * p;
-      const tl = Math.hypot(tdx, tdy, tdz) || 1;
-      const tx = tdx / tl, ty = tdy / tl, tz = tdz / tl;
-      const wx = 0, wy = p, wz = 1 - p;
-      for (let j = 0; j < NZ; j++) {
-        const v = j / (NZ - 1) - 0.5;
-        const k = i * NZ + j;
-        const th = h[k] * H0;
-        const eg = egMap ? egMap[k] * egDepthScale : 0;
-        const outerOff = Math.max(0.015, th * (1 - 0.5 * p) - eg);
-        const innerOff = th * 0.5 * p;
-        const bx = cx + wx * v * Wcur, by = yBase + wy * v * Wcur, bz = cz + wz * v * Wcur;
-        posArr[k * 3] = bx + tx * outerOff; posArr[k * 3 + 1] = by + ty * outerOff; posArr[k * 3 + 2] = bz + tz * outerOff;
-        posArr[(N + k) * 3] = bx - tx * innerOff; posArr[(N + k) * 3 + 1] = by - ty * innerOff; posArr[(N + k) * 3 + 2] = bz - tz * innerOff;
+    if (shape === 'stud' || shape === 'plaque') {
+      // 平面塑形：耳钉呈四叶圆润枕面 + 微拱凸面；吊坠呈八角盾牌/圆牌浮雕
+      for (let i = 0; i < NX; i++) {
+        const u = i / (NX - 1);
+        const nu = (u - 0.5) * 2;
+        for (let j = 0; j < NZ; j++) {
+          const v = j / (NZ - 1) - 0.5;
+          const nv = v * 2;
+          const k = i * NZ + j;
+          const th = h[k] * Hcat;
+          const eg = egMap ? egMap[k] * egDepthScale : 0;
+          const rad2 = nu * nu + nv * nv;
+          let squeeze = 1;
+          let dome = 0;
+          if (shape === 'stud') {
+            const ang = Math.atan2(nv, nu);
+            const petal = 1 + 0.08 * Math.cos(4 * ang);
+            squeeze = 1 - p * 0.24 * Math.pow(Math.min(1.4, Math.hypot(nu, nv)) / 1.4, 2) + p * 0.06 * (petal - 1);
+            dome = p * 0.22 * Math.max(0, 1 - rad2 * 0.55);
+          } else {
+            squeeze = 1 - p * 0.22 * Math.pow(Math.abs(nu), 2.2) * Math.pow(Math.abs(nv), 2.2);
+            dome = p * 0.13 * Math.max(0, 1 - rad2 * 0.48);
+          }
+          const edgeBevel = 1 - p * 0.35 * Math.pow(Math.max(Math.abs(nu), Math.abs(nv)), 4);
+          const bx = nu * 0.5 * Lcur * squeeze;
+          const bz = nv * 0.5 * Wcur * squeeze;
+          const outerY = Math.max(0.02, th * edgeBevel + dome - eg);
+          posArr[k * 3] = bx; posArr[k * 3 + 1] = outerY; posArr[k * 3 + 2] = bz;
+          posArr[(N + k) * 3] = bx; posArr[(N + k) * 3 + 1] = 0; posArr[(N + k) * 3 + 2] = bz;
+        }
+      }
+      pendantBail.visible = shape === 'plaque' && p > 0.72;
+      pendantHalo.visible = shape === 'plaque' && p > 0.72;
+      if (pendantBail.visible) {
+        pendantBail.position.set(0, Hcat * 0.52, -Wcur * 0.48);
+        pendantBail.rotation.set(0, Math.PI / 2, 0);
+        pendantHalo.position.set(0, Hcat * 0.62, 0);
+        pendantHalo.scale.set(Lcur * 0.48, Wcur * 0.48, 1);
+      }
+      studPost.visible = shape === 'stud' && p > 0.72;
+      if (studPost.visible) {
+        for (let pr = 0; pr < 4; pr++) {
+          const pa = (pr / 4) * Math.PI * 2 + Math.PI / 4;
+          studProngs[pr].position.set(Math.cos(pa) * Lcur * 0.36, Hcat * 0.95, Math.sin(pa) * Wcur * 0.36);
+        }
+      }
+      ringMount.visible = false;
+      earringWire.visible = false;
+      earringDrop.visible = false;
+    } else {
+      // 环状弯折：手镯/戒指 360° 全闭圆；耳环 305° 流光 C 圈带锥度
+      const maxArc = shape === 'hoop' ? Math.PI * 1.70 : Math.PI * 2;
+      const A = Math.max(0.0001, p * maxArc);
+      const R = Lcur / A;
+      const czOff = R * (1 - p);
+      const yBase = p * Wcur / 2;
+      const closed = shape === 'ring' && p >= 0.999;
+
+      for (let i = 0; i < NX; i++) {
+        let u = i / (NX - 1);
+        if (closed && i === NX - 1) u = 0;
+        const a = (u - 0.5) * A;
+        const cx = R * Math.sin(a), cz = czOff - R * Math.cos(a);
+        const rx = Math.sin(a), rz = -Math.cos(a);
+        const tdx = rx * p, tdy = 1 - p, tdz = rz * p;
+        const tl = Math.hypot(tdx, tdy, tdz) || 1;
+        const tx = tdx / tl, ty = tdy / tl, tz = tdz / tl;
+        const wx = 0, wy = p, wz = 1 - p;
+        const hoopTaper = shape === 'hoop' ? (1 + p * (0.28 - 0.68 * Math.pow(Math.abs(u - 0.5) * 2, 1.8))) : 1;
+        for (let j = 0; j < NZ; j++) {
+          const v = j / (NZ - 1) - 0.5;
+          const k = i * NZ + j;
+          const th = h[k] * Hcat * hoopTaper;
+          const eg = egMap ? egMap[k] * egDepthScale : 0;
+          const outerOff = Math.max(0.015, th * (1 - 0.5 * p) - eg);
+          const innerOff = th * 0.5 * p;
+          const wRow = Wcur * (shape === 'hoop' ? (0.62 + 0.38 * hoopTaper) : 1);
+          const bx = cx + wx * v * wRow, by = yBase + wy * v * wRow, bz = cz + wz * v * wRow;
+          posArr[k * 3] = bx + tx * outerOff; posArr[k * 3 + 1] = by + ty * outerOff; posArr[k * 3 + 2] = bz + tz * outerOff;
+          posArr[(N + k) * 3] = bx - tx * innerOff; posArr[(N + k) * 3 + 1] = by - ty * innerOff; posArr[(N + k) * 3 + 2] = bz - tz * innerOff;
+        }
+      }
+      pendantBail.visible = false;
+      pendantHalo.visible = false;
+      studPost.visible = false;
+      ringMount.visible = cat.id === 'ring' && p > 0.72;
+      if (ringMount.visible) {
+        ringMount.position.set(0, yBase, czOff - R - Hcat * 0.44);
+        ringMount.rotation.set(-Math.PI / 2, 0, 0);
+      }
+      earringWire.visible = shape === 'hoop' && p > 0.72;
+      earringDrop.visible = shape === 'hoop' && p > 0.72;
+      if (earringWire.visible) {
+        earringWire.position.set(0, yBase, czOff + R * 0.88);
+        earringWire.rotation.set(Math.PI / 2, 0, -Math.PI * 0.08);
+        earringDrop.position.set(0, yBase, czOff - R - Hcat * 0.52 - 0.14);
+        earringDrop.rotation.set(Math.PI / 2, 0, 0);
       }
     }
 
@@ -716,6 +1093,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   }
   drawScale(0);
   const scaleDisplay = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.85), new THREE.MeshBasicMaterial({ map: scaleTex })); scaleDisplay.rotation.x = -Math.PI / 2; scaleDisplay.position.set(-1.5, 0.70, 1.5); scaleGrp.add(scaleDisplay);
+  scaleGrp.add(recScalePile);
   scaleGrp.position.set(0, GROUND, 0); scaleGrp.visible = false; scene.add(scaleGrp);
 
   // ---- 精密工具：微火枪 + 平衡锤 + 电动旋转抛光笔 ----
@@ -775,10 +1153,13 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   function computeBaseDist() {
     const vFov = camera.fov * Math.PI / 180, hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-    const span = Math.max(Lcur, 2 * (Lcur / (Math.PI * 2)) + 3.2);
-    const needH = portrait ? 7.2 : span * 1.5;
-    const needV = portrait ? span * 1.38 : 8.2;
-    baseDist = Math.max((needH / 2) / Math.tan(hFov / 2), (needV / 2) / Math.tan(vFov / 2)) + 2.0;
+    const ringDiam = 2 * (Lcur / (Math.PI * 1.9));
+    const span = (curShape === 'stud' || curShape === 'plaque')
+      ? Math.max(2.1, Math.max(Lcur, Wcur) * 1.32 + 0.8)
+      : Math.max(2.5, Math.max(Lcur * 0.88, ringDiam + 1.55));
+    const needH = portrait ? Math.max(4.4, span * 1.15) : span * 1.42;
+    const needV = portrait ? span * 1.35 : Math.max(4.4, span * 1.08);
+    baseDist = Math.max((needH / 2) / Math.tan(hFov / 2), (needV / 2) / Math.tan(vFov / 2)) + 1.35;
   }
 
   function resize() {
@@ -795,16 +1176,36 @@ export function createScene3D(THREE, container, craft, CFG) {
     camera.updateProjectionMatrix();
   }
 
-  function updateCamera(dt, md, stage) {
+  function updateCamera(dt, md, stage, recArg) {
     computeBaseDist();
     const d = baseDist;
     if (md === 'shop' || md === 'order') {
       if (portrait) {
-        _camDesired.set(0.2, 8.2, 14.5);
-        _lookDesired.set(0, 2.2, -5.2);
+        _camDesired.set(0.0, 8.2, 14.8);
+        _lookDesired.set(-0.2, 2.2, -5.2);
       } else {
-        _camDesired.set(0.6, 6.8, 11.4);
-        _lookDesired.set(-0.6, 2.3, -5.0);
+        _camDesired.set(-0.2, 6.4, 12.2);
+        _lookDesired.set(-0.5, 2.4, -5.0);
+      }
+    } else if (md === 'recovery') {
+      const rs = recArg ? recArg.stage : 'collect';
+      if (rs === 'collect' || rs === 'empty') {
+        if (portrait) {
+          _camDesired.set(-1.3, 9.6, 10.6);
+          _lookDesired.set(-1.4, 0.6, 0.5);
+        } else {
+          _camDesired.set(-1.4, 7.6, 8.6);
+          _lookDesired.set(-1.4, 0.6, 0.5);
+        }
+      } else if (rs === 'recover') {
+        _camDesired.set(0.5, 5.2, 7.4);
+        _lookDesired.set(0.5, 0.8, 2.0);
+      } else if (recArg && recArg.method === 'refine') {
+        _camDesired.set(-0.8, 7.0, 8.8);
+        _lookDesired.set(0.2, 0.8, 1.4);
+      } else {
+        _camDesired.set(0.2, 6.8, 7.6);
+        _lookDesired.set(0.2, 0.6, 0.45);
       }
     } else if (md === 'result' || md === 'done') {
       if (portrait) {
@@ -853,11 +1254,28 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
   const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  function pick(cx, cy, stage) {
+  function pick(cx, cy, stage, modeArg, recMethod, recStage) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     ndc.x = ((cx - rect.left) / rect.width) * 2 - 1; ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
     ray.setFromCamera(ndc, camera);
+    if (modeArg === 'recovery') {
+      let py = GROUND + 0.28;
+      if (recStage === 'collect' || recStage === 'empty') py = GROUND + 0.25;
+      else if (recMethod === 'wash') py = GROUND + 0.75;
+      else if (recMethod === 'refine') py = GROUND + 1.45;
+      else if (recMethod === 'sell') py = GROUND + 0.85;
+      pickPlane.constant = -py;
+      if (!ray.ray.intersectPlane(pickPlane, hit)) return null;
+      let trayIdx = -1;
+      for (let i = 0; i < 3; i++) {
+        if (Math.hypot(hit.x - (-3.55), hit.z - recTrayZ[i]) <= 1.25) { trayIdx = i; break; }
+      }
+      if (hit.x < -6.4 || hit.x > 4.2 || hit.z < -3.4 || hit.z > 4.4) return null;
+      const u = Math.max(0, Math.min(1, (hit.x + 2.2) / 4.8));
+      const v = Math.max(0, Math.min(1, (hit.z + 2.2) / 4.8));
+      return { u, v, px: hit.x, py: hit.y, pz: hit.z, trayIdx };
+    }
     if ((stage === 'polish' || stage === 'engrave') && workMesh.visible) {
       const its = ray.intersectObject(workMesh, false);
       if (its.length) {
@@ -899,8 +1317,30 @@ export function createScene3D(THREE, container, craft, CFG) {
   const canvasEl = renderer.domElement;
   canvasEl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
 
+  function pickShopProp(cx, cy) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    ndc.x = ((cx - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const targets = [
+      { egg: 'sign_polish', obj: shopSign },
+      { egg: 'tray_sweep', obj: trayGrp },
+      { egg: 'lamp_wish', obj: lampGroup }
+    ];
+    let best = null, bestDist = Infinity;
+    for (const t of targets) {
+      const hits = ray.intersectObject(t.obj, true);
+      if (hits.length && hits[0].distance < bestDist) {
+        bestDist = hits[0].distance;
+        best = t.egg;
+      }
+    }
+    return best;
+  }
+
   const api = {
-    dom: canvasEl, scene, renderer, camera, resize, pick,
+    dom: canvasEl, scene, renderer, camera, resize, pick, pickShopProp,
     project(x, y, z) {
       _projVec.set(x, y, z).project(camera);
       const w = container.clientWidth || 1, h = container.clientHeight || 1;
@@ -929,17 +1369,20 @@ export function createScene3D(THREE, container, craft, CFG) {
       const extra = extraArg || {};
       const shopLike = md === 'shop' || md === 'order';
       const resultLike = md === 'result' || md === 'done';
-      const hasPtr = pointer && pointer.u != null && md === 'work';
+      const inRec = md === 'recovery';
+      const rec = extra.rec || null;
+      const hasPtr = pointer && pointer.u != null && (md === 'work' || inRec);
       api.resizeIfNeeded();
       if (craftRef) craftRef.stage = stage;
 
-      updateCamera(dt, md, stage);
+      updateCamera(dt, md, stage, rec);
 
-      const studioLv = upg.studio || 0;
-      const slotsUnlocked = studioLv >= 2 ? 3 : studioLv >= 1 ? 2 : 1;
-      coilGrp.visible = (upg.furnace || 0) > 0;
+      coilGrp.visible = inRec && rec && rec.stage === 'smelt' && rec.method === 'refine';
       if (coilGrp.visible) {
-        coilMat.emissiveIntensity = (md === 'work' && stage === 'melt') ? (0.35 + 0.25 * Math.sin(time * 8)) : 0.06;
+        const ch = Math.max(0, Math.min(1, ((rec.temp || 25) - 180) / 880));
+        coilMat.emissiveIntensity = 0.12 + ch * 1.9;
+      } else {
+        coilMat.emissiveIntensity = 0;
       }
 
       // 3D 顾客走入、情绪反应与背景排队动画
@@ -964,8 +1407,11 @@ export function createScene3D(THREE, container, craft, CFG) {
 
       custGrp.visible = showCust;
       custTray.visible = showCust && shopLike;
-      custSampleRing.visible = showCust && shopLike;
+      custSamplePreview.grp.visible = showCust && shopLike;
       if (showCust && activeCust) {
+        const custCat = activeCust.category || (activeCust.spec && activeCust.spec.category) || 'bangle';
+        const custFinish = (activeCust.spec && activeCust.spec.finish) === 'satin' ? goldSatinMat : goldPolishMat;
+        custSamplePreview.set(custCat, custFinish, (activeCust.spec && activeCust.spec.widthScale) || 1);
         custCoatMat.color.setHex(activeCust.color || 0x3b5998);
         custAccentMat.color.setHex(activeCust.accent || 0xe2e8f0);
         const walkT = custApproachT;
@@ -975,44 +1421,51 @@ export function createScene3D(THREE, container, craft, CFG) {
         const lowPatience = (activeCust.patience || 2) <= 1;
 
         let cx = 4.6 * (1 - moveE);
-        let cz = -6.4 - 1.5 * (1 - moveE);
-        let cy = -1.5 + (isWalking ? Math.abs(walkStep) * 0.16 : Math.sin(time * (lowPatience ? 4.4 : 2.2)) * 0.05);
+        let cz = -6.55 - 1.5 * (1 - moveE);
+        let cy = -1.15 + (isWalking ? Math.abs(walkStep) * 0.16 : Math.sin(time * (lowPatience ? 4.4 : 2.2)) * 0.045);
         let headRotY = Math.sin(time * 1.1) * 0.12;
         let headRotX = isWalking ? 0 : Math.sin(time * 2.2) * 0.04;
-        let armRotLX = isWalking ? walkStep * 0.55 : -0.15 + Math.sin(time * 2.0) * 0.05;
-        let armRotRX = isWalking ? -walkStep * 0.55 : -0.45 + Math.sin(time * 3.4) * 0.16;
+        let armRotLX = isWalking ? walkStep * 0.45 : -0.26 + Math.sin(time * 2.0) * 0.05;
+        let armRotRX = isWalking ? -walkStep * 0.45 : -0.52 + Math.sin(time * 3.4) * 0.14;
+        let browTilt = 0;
 
         if (showDeliveryCust) {
-          cx = -0.8; cz = -5.8;
+          cx = -0.8; cz = -6.1;
           headRotX = Math.sin(time * 8) * 0.16;
-          armRotLX = -0.9 + Math.sin(time * 6) * 0.12;
-          armRotRX = -0.9 - Math.sin(time * 6) * 0.12;
+          armRotLX = -0.95 + Math.sin(time * 6) * 0.14;
+          armRotRX = -0.95 - Math.sin(time * 6) * 0.14;
+          browTilt = 0.14;
         } else if (custReactT > 0) {
           const rf = custReactT / 0.95;
           if (custReactType === 'happy') {
             cy += Math.abs(Math.sin(rf * Math.PI * 3)) * 0.18;
             headRotX = Math.sin(rf * Math.PI * 4) * 0.22;
-            armRotLX = -0.85 * Math.sin(rf * Math.PI);
+            armRotLX = -0.90 * Math.sin(rf * Math.PI);
             armRotRX = -1.05 * Math.sin(rf * Math.PI);
+            browTilt = 0.18;
           } else if (custReactType === 'annoyed') {
             cz -= Math.sin(rf * Math.PI) * 0.45;
             headRotY = Math.sin(rf * Math.PI * 5) * 0.36;
-            armRotLX = 0.2; armRotRX = 0.2;
+            armRotLX = 0.15; armRotRX = 0.15;
+            browTilt = -0.28;
           }
         } else if (lowPatience && !isWalking) {
           headRotY = Math.sin(time * 3.2) * 0.22;
-          armRotLX = -0.35 + Math.sin(time * 5.0) * 0.12;
+          armRotLX = -0.38 + Math.sin(time * 5.0) * 0.10;
+          browTilt = -0.18;
         }
 
         custGrp.position.set(cx, cy, cz);
         custGrp.rotation.y = isWalking ? -0.55 * (1 - moveE) : 0;
         custHeadGrp.rotation.set(headRotX, headRotY, 0);
+        browL.rotation.z = browTilt;
+        browR.rotation.z = -browTilt;
         custArmPivotL.rotation.x = armRotLX;
         custArmPivotR.rotation.x = armRotRX;
 
-        custTray.position.set(0, 0.27, -4.4 - 0.9 * (1 - moveE));
-        custSampleRing.position.set(0, 0.38, -4.4 - 0.9 * (1 - moveE));
-        custSampleRing.rotation.z = time * 0.7;
+        custTray.position.set(0, 0.27, -4.35 - 0.9 * (1 - moveE));
+        custSamplePreview.grp.position.set(0, 0.42, -4.35 - 0.9 * (1 - moveE));
+        custSamplePreview.grp.rotation.z = time * 0.55;
       }
 
       // 背景排队顾客
@@ -1028,39 +1481,9 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
       }
 
-      const staff = extra.staff || {};
-      const autoJobs = extra.autoJobs || [];
-      staffGrp.visible = shopLike && !!staff.apprentice;
-      if (staffGrp.visible) {
-        const busy = autoJobs.length > 0;
-        staffGrp.position.y = -1.5 + Math.sin(time * (busy ? 7 : 2)) * (busy ? 0.08 : 0.03);
-      }
-
-      // 展柜同步
-      const showcase = extra.showcase || [];
-      showcaseGrp.visible = !resultLike;
-      for (let i = 0; i < 3; i++) {
-        const sl = showcaseSlots[i];
-        const unlocked = i < slotsUnlocked;
-        sl.lockPlate.visible = !unlocked;
-        sl.rim.visible = unlocked;
-        const item = unlocked ? showcase[i] : null;
-        if (item) {
-          sl.ring.visible = true;
-          sl.ring.material = (item.finishKey === 'satin') ? goldSatinMat : goldPolishMat;
-          sl.ring.scale.set(1, 1, item.widthScale || 1);
-          sl.ring.rotation.y = time * 0.75 + i * 1.4;
-          sl.ring.rotation.x = 0.22 * Math.sin(time * 0.9 + i);
-        } else {
-          sl.ring.visible = false;
-        }
-      }
-
-      const hamLv = upg.hammer || 0;
-      if (hamLv === 2) { headMat.color.setHex(0xe8be6b); headMat.roughness = 0.18; }
-      else if (hamLv === 1) { headMat.color.setHex(0xcfd7e0); headMat.roughness = 0.22; }
-      else { headMat.color.setHex(0x94a3b8); headMat.roughness = 0.28; }
-      torchTankMat.color.setHex((upg.furnace || 0) > 0 ? 0xd97706 : 0x2563eb);
+      decorShelfGrp.visible = !resultLike && !inRec;
+      headMat.color.setHex(0x94a3b8); headMat.roughness = 0.26;
+      torchTankMat.color.setHex(0x2563eb);
 
       const inMelt = md === 'work' && stage === 'melt';
       const meltPhase = craftRef ? craftRef.meltPhase : 'heat';
@@ -1072,7 +1495,8 @@ export function createScene3D(THREE, container, craft, CFG) {
       const bendP = craftRef ? (stage === 'hammer' ? 0 : (craftRef.bendProgress || 0)) : 0;
       const showWork = inHammer || inBend || inEngrave || inPolish || inWeigh || resultLike;
 
-      crucible.visible = inMelt;
+      const recRefineSmelt = inRec && rec && (rec.stage === 'smelt' || rec.stage === 'recover') && rec.method === 'refine';
+      crucible.visible = inMelt || recRefineSmelt;
       moldGrp.visible = inMelt;
       quenchGrp.visible = inMelt;
       quenchBarGrp.visible = false;
@@ -1194,15 +1618,94 @@ export function createScene3D(THREE, container, craft, CFG) {
           meltPool.scale.set(basePoolS, 1 + Math.sin(time * 12) * 0.08, basePoolS);
           crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
         }
+      } else if (recRefineSmelt && rec) {
+        const rp = rec.progress || 0;
+        const heat = Math.max(0, Math.min(1, ((rec.temp || 25) - 220) / 840));
+        scrapMat.emissiveIntensity = heat * 1.45;
+        scrapMat.color.setRGB(0.86 + heat * 0.14, 0.68 + heat * 0.2, 0.32 + heat * 0.3);
+        scrapPile.visible = rp < 0.55;
+        scrapPile.scale.setScalar(Math.max(0.18, 1 - rp * 1.3));
+        meltPool.visible = rp > 0.15;
+        meltPoolMat.emissiveIntensity = 0.85 + heat * 1.1 + Math.sin(time * 12) * 0.18;
+        recDrossGrp.visible = rec.stage === 'smelt' && rec.animPhase !== 'pour' && rp < 0.96;
+        for (let di = 0; di < recDrossPieces.length; di++) {
+          const ds = Math.max(0.05, 1 - rp * 1.05);
+          recDrossPieces[di].scale.setScalar(ds);
+          recDrossPieces[di].rotation.y = time * 1.4 + di;
+          recDrossPieces[di].position.y = 0.30 + Math.sin(time * 5 + di) * 0.04;
+        }
+        heatRingMat.opacity = heat * (0.28 + 0.18 * Math.sin(time * 14));
+
+        if (rec.animPhase === 'pour' || rec.stage === 'recover') {
+          const pt = rec.stage === 'recover' ? 1.0 : Math.min(1, (rec.animT || 0) / 2.2);
+          const liftT = ss(0.0, 0.22, pt);
+          const tiltT = ss(0.16, 0.52, pt) * (1 - ss(0.68, 0.88, pt));
+          const backT = ss(0.68, 0.92, pt);
+          const pourActive = pt > 0.22 && pt < 0.68;
+          const fillT = ss(0.24, 0.68, pt);
+          const coolT = ss(0.68, 1.0, pt);
+
+          crucible.position.set(0.7 * liftT * (1 - backT), GROUND + 2.4 * liftT * (1 - backT), 1.05 * liftT * (1 - backT));
+          crucible.rotation.set(1.26 * tiltT, 0, 0);
+          crucible.updateMatrixWorld(true);
+          meltPool.scale.set(Math.max(0.06, 1 - fillT * 0.92), 1, Math.max(0.06, 1 - fillT * 0.92));
+
+          stream.visible = pourActive;
+          if (stream.visible) {
+            spoutAnchor.getWorldPosition(_spoutPos);
+            _moldTarget.set(0.7, GROUND + 0.44, 3.0);
+            _streamVec.subVectors(_moldTarget, _spoutPos);
+            const len = Math.max(0.2, _streamVec.length());
+            stream.position.copy(_spoutPos).addScaledVector(_streamVec, 0.5);
+            stream.scale.set(0.95 + Math.sin(time * 36) * 0.14, len, 0.95 + Math.cos(time * 36) * 0.14);
+            stream.quaternion.setFromUnitVectors(_upVec, _streamVec.normalize());
+            if (Math.random() < 0.65) spawnSparks(0.7 + (Math.random() - 0.5) * 0.4, GROUND + 0.48, 3.0, 2, 0.85);
+          }
+          rmPool.visible = fillT > 0.04 && coolT < 0.55;
+          rmPool.scale.set(0.2 + 0.8 * fillT, 0.3 + 0.7 * fillT, 0.4 + 0.6 * fillT);
+          moldMat.emissiveIntensity = 0.55 * fillT * (1 - coolT);
+
+          steam.visible = coolT > 0.05 && coolT < 0.95;
+          if (steam.visible) {
+            for (let i = 0; i < SN; i++) {
+              if (steamLife[i] <= 0 && coolT < 0.75 && Math.random() < 0.45) {
+                steamLife[i] = 0.5 + Math.random() * 0.45;
+                steamPos[i * 3] = 0.7 + (Math.random() - 0.5) * 1.4;
+                steamPos[i * 3 + 1] = GROUND + 0.55;
+                steamPos[i * 3 + 2] = 3.0 + (Math.random() - 0.5) * 0.8;
+              }
+              if (steamLife[i] > 0) {
+                steamLife[i] -= dt;
+                steamPos[i * 3 + 1] += dt * 2.4;
+                if (steamLife[i] <= 0) steamPos[i * 3 + 1] = -20;
+              }
+            }
+            steamAttr.needsUpdate = true;
+          }
+          quenchLight.position.set(0.7, GROUND + 1.4, 3.0);
+          quenchLight.color.setHex(0xff9a2a);
+          quenchLight.intensity = pourActive ? 26 : 10 * (1 - coolT);
+        } else {
+          stream.visible = false; steam.visible = false;
+          rmPool.visible = false; moldMat.emissiveIntensity = 0;
+          meltPool.scale.set(0.4 + 0.6 * Math.min(1, rp * 1.5), 1 + Math.sin(time * 12) * 0.06, 0.4 + 0.6 * Math.min(1, rp * 1.5));
+          crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
+        }
       } else {
         castAnimT = -1; quenchAnimT = -1; quenchWaveFired = 0;
         stream.visible = false; steam.visible = false; heatRingMat.opacity = 0;
+        recDrossGrp.visible = false; rmPool.visible = false;
         crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
       }
 
+      const isFlatPiece = curShape === 'stud' || curShape === 'plaque';
       workMesh.visible = showWork;
-      mandrel.visible = inEngrave || inPolish;
-      bendGuide.visible = inBend && craftRef && !craftRef.bendDone;
+      mandrel.visible = (inEngrave || inPolish) && !isFlatPiece;
+      if (mandrel.visible) {
+        const mScale = (craftRef && craftRef.category === 'ring') ? 0.44 : ((craftRef && craftRef.category === 'earring') ? 0.58 : 0.88);
+        mandrel.scale.set(mScale, mScale < 0.6 ? 0.68 : 0.95, mScale);
+      }
+      bendGuide.visible = inBend && !isFlatPiece && craftRef && !craftRef.bendDone;
       giftBox.visible = resultLike;
       standLight.intensity = resultLike ? 38 : 0;
 
@@ -1220,17 +1723,23 @@ export function createScene3D(THREE, container, craft, CFG) {
         if (inEngrave || inPolish) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 8);
           workGroup.position.z += (0 - workGroup.position.z) * Math.min(1, dt * 8);
-          workGroup.position.y += (GROUND - workGroup.position.y) * Math.min(1, dt * 8);
-          workGroup.rotation.x += (0 - workGroup.rotation.x) * Math.min(1, dt * 8);
-          workGroup.rotation.y += dt * (inEngrave ? 0.20 : 0.25);
+          if (isFlatPiece) {
+            workGroup.position.y += (GROUND + 1.2 - workGroup.position.y) * Math.min(1, dt * 8);
+            workGroup.rotation.x += (0.86 - workGroup.rotation.x) * Math.min(1, dt * 8);
+            workGroup.rotation.y += (Math.sin(time * 0.45) * 0.22 - workGroup.rotation.y) * Math.min(1, dt * 6);
+          } else {
+            workGroup.position.y += (GROUND - workGroup.position.y) * Math.min(1, dt * 8);
+            workGroup.rotation.x += (0 - workGroup.rotation.x) * Math.min(1, dt * 8);
+            workGroup.rotation.y += dt * (inEngrave ? 0.20 : 0.25);
+          }
           workGroup.scale.set(1, 1, 1);
         } else if (resultLike) {
           inspectYaw += dt * 0.42;
           workGroup.rotation.y = inspectYaw;
           workGroup.position.x += (-4.2 - workGroup.position.x) * Math.min(1, dt * 5);
           workGroup.position.z += (2.2 - workGroup.position.z) * Math.min(1, dt * 5);
-          workGroup.position.y += (GROUND + 0.85 - workGroup.position.y) * Math.min(1, dt * 5);
-          workGroup.rotation.x += (inspectPitch - workGroup.rotation.x) * Math.min(1, dt * 6);
+          workGroup.position.y += (GROUND + (isFlatPiece ? 1.15 : 0.85) - workGroup.position.y) * Math.min(1, dt * 5);
+          workGroup.rotation.x += ((isFlatPiece ? 0.55 + inspectPitch * 0.5 : inspectPitch) - workGroup.rotation.x) * Math.min(1, dt * 6);
           workGroup.scale.set(1, 1, 1);
         } else if (inWeigh) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 6);
@@ -1266,10 +1775,91 @@ export function createScene3D(THREE, container, craft, CFG) {
       if (!inBend && craftRef) craftRef._weldShown = false;
       weldLight.intensity = weldFlash * 60;
 
-      scaleGrp.visible = inWeigh;
+      scaleGrp.visible = inWeigh || (inRec && rec && rec.method === 'sell' && (rec.stage === 'smelt' || rec.stage === 'recover'));
       if (inWeigh && craftRef) {
         const wv = craftRef.weighValue || 0;
         if (Math.abs(wv - scaleShown) > 0.005) { scaleShown = wv; drawScale(wv); }
+        recScalePile.visible = false;
+      } else if (scaleGrp.visible && rec) {
+        const totG = ((rec.scrap && rec.scrap.edge) || 0) + ((rec.scrap && rec.scrap.dust) || 0) + ((rec.scrap && rec.scrap.ash) || 0);
+        const wv = rec.stage === 'recover' ? totG : totG * (rec.progress || 0);
+        if (Math.abs(wv - scaleShown) > 0.005) { scaleShown = wv; drawScale(wv); }
+        recScalePile.visible = rec.stage === 'smelt';
+        recScalePile.scale.setScalar(Math.max(0.35, Math.min(1.15, Math.sqrt(Math.max(0.1, totG) / 1.5))));
+        scalePlate.position.y = (rec.stage === 'smelt' && pointer && pointer.down) ? 0.71 : 0.76;
+      } else {
+        recScalePile.visible = false;
+      }
+
+      // ---- 3D 回收工作台各工位显隐与动画 ----
+      recTraysGrp.visible = inRec && rec && (rec.stage === 'collect' || rec.stage === 'empty');
+      recCollectBowl.visible = inRec && rec && rec.stage === 'collect';
+      if (inRec && rec) {
+        const rsc = rec.scrap || { edge: 0, dust: 0, ash: 0 };
+        const col = rec.collected || { edge: 0, dust: 0, ash: 0 };
+        const keys = ['edge', 'dust', 'ash'];
+        for (let i = 0; i < 3; i++) {
+          const g = rsc[keys[i]] || 0;
+          const remRatio = Math.max(0, 1 - (col[keys[i]] || 0));
+          const hasLeft = g > 0.005 && remRatio > 0.02;
+          recTrayItems[i].visible = hasLeft;
+          if (hasLeft) {
+            const sc = Math.max(0.22, Math.min(1.25, Math.sqrt(g / 1.0) * remRatio));
+            recTrayItems[i].scale.setScalar(sc);
+          }
+          recTrayRings[i].mesh.visible = rec.stage === 'collect' && hasLeft;
+          if (recTrayRings[i].mesh.visible) {
+            recTrayRings[i].mat.opacity = 0.35 + 0.35 * Math.sin(time * 5 + i);
+          }
+        }
+        const avgCol = ((col.edge || 0) + (col.dust || 0) + (col.ash || 0)) / 3;
+        rcbPile.visible = avgCol > 0.04;
+        if (rcbPile.visible) rcbPile.scale.setScalar(0.25 + 0.85 * avgCol);
+      }
+
+      recWashGrp.visible = inRec && rec && (rec.stage === 'smelt' || rec.stage === 'recover') && rec.method === 'wash';
+      if (recWashGrp.visible && rec) {
+        const wp = rec.stage === 'recover' ? 1 : (rec.progress || 0);
+        recWaterDisc.rotation.y = rec.swirl || 0;
+        recWaterDisc.position.y = 0.72 + Math.sin(time * 4) * 0.015;
+        recWaterDisc.visible = rec.stage !== 'recover';
+        for (let i = 0; i < recSlagFlakes.length; i++) {
+          const fl = recSlagFlakes[i];
+          fl.visible = rec.stage !== 'recover' && wp < 0.88;
+          if (fl.visible) {
+            const a = (i / recSlagFlakes.length) * Math.PI * 2 + (rec.swirl || 0) * 0.85;
+            const rad = 0.35 + wp * 1.55 + Math.sin(i * 2.1) * 0.15;
+            fl.position.set(Math.cos(a) * rad, 0.70 - wp * 0.15, Math.sin(a) * rad);
+            fl.scale.setScalar(Math.max(0.1, 1 - wp * 1.1));
+          }
+        }
+        for (let i = 0; i < recGoldGrains.length; i++) {
+          const gg = recGoldGrains[i];
+          const spread = (1 - wp * 0.78);
+          const a = (i / recGoldGrains.length) * Math.PI * 2 + (rec.swirl || 0) * 0.25;
+          const r = i === 0 ? 0 : (0.28 + 0.65 * spread);
+          gg.position.set(Math.cos(a) * r, 0.14, Math.sin(a) * r);
+          gg.scale.setScalar(0.55 + wp * 0.85);
+        }
+      }
+
+      recMoldGrp.visible = recRefineSmelt;
+      recIngotGrp.visible = inRec && rec && (
+        (rec.method === 'refine' && (rec.stage === 'recover' || (rec.animPhase === 'pour' && (rec.animT || 0) > 1.45)))
+      );
+      if (recIngotGrp.visible) {
+        const isDone = rec.stage === 'recover';
+        recIngotGrp.position.set(0.7, GROUND + (isDone ? 0.78 + Math.sin(time * 2.8) * 0.08 : 0.44), 3.0);
+        recIngotGrp.rotation.y = isDone ? time * 0.9 : 0;
+      }
+
+      recCoinsGrp.visible = inRec && rec && rec.method === 'sell' && rec.stage === 'recover';
+      if (recCoinsGrp.visible) {
+        for (let i = 0; i < recCoins.length; i++) {
+          const a = (i / recCoins.length) * Math.PI * 2 + time * 1.6;
+          recCoins[i].position.set(Math.cos(a) * 0.72, 0.22 + Math.abs(Math.sin(time * 3 + i)) * 0.35, Math.sin(a) * 0.72);
+          recCoins[i].rotation.z = time * 2.5 + i;
+        }
       }
 
       prevMode = md; prevStage = stage;
@@ -1282,12 +1872,31 @@ export function createScene3D(THREE, container, craft, CFG) {
       if (!toolInit) { toolPos.copy(_contact); toolInit = true; }
       toolPos.lerp(_contact, Math.min(1, dt * 16));
 
+      sweepBrush.visible = inRec && rec && rec.stage === 'collect' && hasPtr;
+      if (sweepBrush.visible) {
+        const sweep = pointer && pointer.down ? Math.sin(time * 22) * 0.14 : 0;
+        sweepBrush.position.set(toolPos.x, toolPos.y + 0.06, toolPos.z);
+        sweepBrush.rotation.z = sweep;
+        if (pointer && pointer.down && Math.random() < 0.35) {
+          spawnSparks(toolPos.x, toolPos.y + 0.05, toolPos.z, 2, 0.65);
+        }
+      }
+
+      washWand.visible = inRec && rec && rec.stage === 'smelt' && rec.method === 'wash' && hasPtr;
+      if (washWand.visible) {
+        washWand.position.set(toolPos.x, toolPos.y + 0.02, toolPos.z);
+        if (pointer && pointer.down && Math.random() < 0.25) {
+          spawnWave(toolPos.x, GROUND + 0.76, toolPos.z, 0.9, 0x7dd3fc);
+        }
+      }
+
       const annealOn = inHammer && craftRef && craftRef.annealGlow > 0.02;
-      torch.visible = (inMelt && hasPtr && meltPhase === 'heat') || annealOn;
-      const heating = (inMelt && pointer && pointer.down && pointer.u != null) || annealOn;
+      const recTorchOn = inRec && rec && rec.stage === 'smelt' && rec.method === 'refine' && rec.animPhase !== 'pour' && hasPtr;
+      torch.visible = (inMelt && hasPtr && meltPhase === 'heat') || annealOn || recTorchOn;
+      const heating = ((inMelt || recTorchOn) && pointer && pointer.down && pointer.u != null) || annealOn;
       if (annealOn) torch.position.set(Math.sin(time * 2.6) * 1.6, GROUND + 2.0, Math.cos(time * 2.0) * 0.4);
       else torch.position.set(toolPos.x, toolPos.y + 1.45, toolPos.z);
-      torchLight.intensity = heating ? 48 + Math.sin(time * 42) * 12 : (inMelt ? 6 : 0);
+      torchLight.intensity = heating ? 48 + Math.sin(time * 42) * 12 : ((inMelt || recTorchOn) ? 6 : 0);
       flame.visible = heating; flameCore.visible = heating;
       if (heating) {
         flame.scale.set(0.9 + Math.random() * 0.3, 0.85 + Math.random() * 0.35, 0.9 + Math.random() * 0.3);

@@ -13,8 +13,14 @@ export class Craft {
     this.upgrades = Object.assign({ studio: 0, furnace: 0, hammer: 0, engraver: 0, polisher: 0, recovery: 0, vault: 0 }, opts.upgrades || {});
     this.staff = Object.assign({ apprentice: false, polisher: false, manager: false }, opts.staff || {});
     this.jobType = opts.jobType || 'bespoke';
-    this.spec = Object.assign({ finish: 'mirror', pattern: 'none', targetReduce: cfg.hammer.TARGET_REDUCE, widthScale: 1.0, label: '镜面极简素圈' }, opts.spec || {});
+    this.category = opts.category || (opts.spec && opts.spec.category) || 'bangle';
+    this.spec = Object.assign({ finish: 'mirror', pattern: 'none', category: this.category, targetReduce: cfg.hammer.TARGET_REDUCE, widthScale: 1.0, label: '镜面极简素圈' }, opts.spec || {});
     this.resetAll();
+  }
+
+  catMeta() {
+    const cats = this.cfg.categories || {};
+    return cats[this.category] || cats.bangle || { id: 'bangle', name: '手镯', shape: 'ring', lengthScale: 1, widthScale: 1, thickScale: 1 };
   }
 
   _roughBase() {
@@ -96,14 +102,48 @@ export class Craft {
         if (pattern === 'scroll') {
           const w1 = 0.5 + 0.24 * Math.sin(u * Math.PI * 10);
           const w2 = 0.5 - 0.24 * Math.sin(u * Math.PI * 10);
-          hit = Math.abs(v - w1) < 0.13 || Math.abs(v - w2) < 0.10;
+          hit = Math.abs(v - w1) < 0.12 || Math.abs(v - w2) < 0.095 || Math.abs(v - 0.10) < 0.045 || Math.abs(v - 0.90) < 0.045;
         } else if (pattern === 'diamond') {
           const a = ((u * 8 + v * 1.2) % 1 + 1) % 1;
           const b = ((u * 8 - v * 1.2) % 1 + 1) % 1;
-          hit = Math.abs(a - 0.5) < 0.15 || Math.abs(b - 0.5) < 0.15 || Math.abs(v - 0.13) < 0.055 || Math.abs(v - 0.87) < 0.055;
+          hit = Math.abs(a - 0.5) < 0.14 || Math.abs(b - 0.5) < 0.14 || Math.abs(v - 0.12) < 0.05 || Math.abs(v - 0.88) < 0.05;
         } else if (pattern === 'heart') {
-          const pulse = 0.5 + 0.22 * Math.sin(u * Math.PI * 14);
-          hit = Math.abs(v - pulse) < 0.13 || Math.abs(v - 0.5) < 0.085;
+          const cu = (((u * 6) % 1 + 1) % 1) * 2.4 - 1.2;
+          const cv = (0.5 - v) * 2.5 + 0.18;
+          const hEq = Math.pow(cu * cu + cv * cv - 0.65, 3) - cu * cu * cv * cv * cv;
+          hit = (hEq <= 0.06 && hEq >= -0.34) || (Math.abs(v - 0.5) < 0.055 && Math.abs(cu) > 0.72);
+        } else if (pattern === 'meander') {
+          const fx = ((u * 8) % 1 + 1) % 1;
+          const fy = v;
+          const step1 = (fx < 0.16 && fy > 0.12 && fy < 0.88) || (fx > 0.84 && fy > 0.28 && fy < 0.88);
+          const step2 = (fy > 0.28 && fy < 0.42 && fx > 0.28 && fx < 0.84) || (fy > 0.58 && fy < 0.72 && fx > 0.28 && fx < 0.70);
+          const step3 = (fx > 0.28 && fx < 0.42 && fy > 0.28 && fy < 0.72) || (fx > 0.56 && fx < 0.70 && fy > 0.42 && fy < 0.72);
+          hit = fy < 0.11 || fy > 0.89 || step1 || step2 || step3;
+        } else if (pattern === 'lotus') {
+          const pu = (((u * 6) % 1 + 1) % 1) * 2 - 1;
+          const pu2 = (((u * 6 + 0.5) % 1 + 1) % 1) * 2 - 1;
+          const p1 = Math.abs(v - (0.20 + 0.56 * (1 - pu * pu))) < 0.105;
+          const p2 = Math.abs(v - (0.80 - 0.56 * (1 - pu2 * pu2))) < 0.105;
+          const bead = (pu * pu + Math.pow((v - 0.5) * 2.2, 2)) < 0.18;
+          hit = p1 || p2 || bead;
+        } else if (pattern === 'dragon') {
+          const su1 = (((u * 10) % 1 + 1) % 1) * 2 - 1;
+          const su2 = (((u * 10 + 0.5) % 1 + 1) % 1) * 2 - 1;
+          const r1 = Math.hypot(su1, (v - 0.26) * 2.2);
+          const r2 = Math.hypot(su2, (v - 0.66) * 2.2);
+          hit = Math.abs(r1 - 0.82) < 0.17 || Math.abs(r2 - 0.82) < 0.17 || Math.abs(v - 0.09) < 0.045 || Math.abs(v - 0.91) < 0.045;
+        } else if (pattern === 'bamboo') {
+          const lu = ((u * 5) % 1 + 1) % 1;
+          const node = Math.abs(lu - 0.5) < 0.08 && Math.abs(v - 0.5) < 0.36;
+          const stalk = Math.abs(v - 0.34) < 0.075 || Math.abs(v - 0.66) < 0.075;
+          const leaf = Math.abs((v - 0.5) - (lu - 0.5) * 0.9) < 0.09 && Math.abs(lu - 0.5) < 0.28;
+          hit = node || stalk || leaf;
+        } else if (pattern === 'constellation') {
+          const ku = (((u * 6) % 1 + 1) % 1) * 2 - 1;
+          const kv = (v - 0.5) * 2;
+          const star = (Math.abs(ku) < 0.16 && Math.abs(kv) < 0.68) || (Math.abs(kv) < 0.20 && Math.abs(ku) < 0.62) || (Math.abs(ku) + Math.abs(kv) < 0.46);
+          const rail = Math.abs(v - 0.13) < 0.055 || Math.abs(v - 0.87) < 0.055;
+          hit = star || rail;
         }
         this.engraveMask[k] = hit ? 1 : 0;
       }
@@ -638,4 +678,39 @@ export class Craft {
     parts.sort((a, b) => b[1] - a[1]);
     return parts[0][0];
   }
+
+  // 根据本次加工过程与损耗，生成三类磨损金料（边角剪料 / 打磨金粉 / 氧化灰渣）
+  scrapBreakdown(weight, feed, reworks = 0, failed = false) {
+    const r2 = (v) => Math.round(Math.max(0, v) * 100) / 100;
+    const jt = this.jobType || 'bespoke';
+    const rwExtra = reworks * (jt === 'bespoke' ? weight * 0.02 : 0.12);
+    const ashExtra = this.overheatMelt * 0.08 + Math.min(0.25, this.burnCount * 0.04);
+    let edge = 0, dust = 0, ash = 0;
+
+    if (jt === 'bespoke') {
+      const base = Math.max(0.25, (feed || weight) - weight) + rwExtra;
+      edge = base * 0.56;
+      dust = base * (this.hasEngrave() ? 0.34 : 0.28) + (this.hasEngrave() ? 0.12 : 0.04);
+      ash = base * 0.16 + ashExtra;
+      if (failed) {
+        // 定制失败：整件废坯回收到磨损池（约 78% 拆解为边角料与灰渣）
+        edge += weight * 0.58;
+        ash += weight * 0.20;
+      }
+    } else if (jt === 'repair') {
+      edge = 0.16 + rwExtra * 0.6;
+      dust = 0.15 + rwExtra * 0.4;
+      ash = 0.07 + ashExtra;
+    } else if (jt === 'engrave') {
+      edge = 0.04;
+      dust = 0.26 + rwExtra;
+      ash = 0.03;
+    } else {
+      edge = 0.02;
+      dust = 0.18 + rwExtra * 0.5;
+      ash = 0.03 + ashExtra * 0.6;
+    }
+    return { edge: r2(edge), dust: r2(dust), ash: r2(ash) };
+  }
 }
+

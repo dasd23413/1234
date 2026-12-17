@@ -138,6 +138,7 @@ html, body {
 .bubbleHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .bubbleTitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bubbleTitle b { font-size: 16px; color: var(--text); }
+.catPill { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 .jobPill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
 .job-refurb { background: #dbeafe; color: #1d4ed8; }
 .job-engrave { background: #ede9fe; color: #6d28d9; }
@@ -159,9 +160,20 @@ html, body {
 }
 .patternChip:hover:not(:disabled) { border-color: #7c3aed; background: #ede9fe; }
 .okText { color: var(--ok) !important; }
+.dangerText { color: var(--danger) !important; }
 .bubbleCost { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bubbleActs { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
 .bubbleActs button { padding: 8px 11px; font-size: 12px; }
+.eggCountTag {
+  font-size: 11px; font-weight: 700; color: #6d28d9; background: #f3e8ff;
+  border: 1px solid #d8b4fe; padding: 2px 7px; border-radius: 5px;
+}
+.qChip.eggChip { border-color: #c084fc; background: linear-gradient(180deg, #faf5ff, #fffcf6); }
+.custBubble.eggBubble { border-color: #a855f7; box-shadow: 0 14px 38px rgba(126, 34, 206, 0.22); }
+.eggTag {
+  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+  background: linear-gradient(180deg, #f3e8ff, #e9d5ff); color: #6b21a8; border: 1px solid #c084fc;
+}
 
 /* ---- 底部紧凑操作栏 ---- */
 .shopBottomBar {
@@ -176,7 +188,7 @@ html, body {
 .closeDayBtn { background: #1e293b; color: #fff; border-color: #1e293b; font-weight: 600; }
 .closeDayBtn:hover:not(:disabled) { background: #0f172a; border-color: #0f172a; }
 
-/* ---- 上拉功能抽屉（展柜 / 团队扩建 / 金市账本） ---- */
+/* ---- 上拉功能抽屉（今日行情 / 磨损回收） ---- */
 .drawerMask {
   position: fixed; inset: 0; z-index: 20;
   background: rgba(15, 23, 42, 0.35);
@@ -184,39 +196,93 @@ html, body {
   padding: 54px 12px 12px; pointer-events: auto;
 }
 .drawerBox {
-  width: min(980px, 100%); max-height: 76vh;
+  width: min(980px, 100%); max-height: 78vh;
   background: var(--card); border: 1px solid var(--line-gold); border-radius: 16px;
   padding: 14px 18px 16px; box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.22);
   display: flex; flex-direction: column; gap: 10px;
 }
 .drawerHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .drawerHead h3 { margin: 0; font-size: 16px; color: #8c5a08; }
-.drawerBody { overflow-y: auto; max-height: 60vh; padding-right: 2px; }
+.drawerBody { overflow-y: auto; max-height: 64vh; padding-right: 2px; }
 
-/* ---- 展柜与双栏列表 ---- */
-.showcaseGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.scSlot {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 12px; display: flex; flex-direction: column; gap: 6px; min-height: 110px;
-}
-.scSlot.filled { border-color: var(--gold); background: var(--gold-soft); }
-.scSlot.locked { opacity: 0.6; border-style: dashed; }
-.scHead { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.scHead b { font-size: 13px; color: var(--text); }
-.tierTag { font-size: 11px; color: var(--ok); font-weight: 700; }
-.scMeta { font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; }
-.scSlot span { font-size: 11px; color: var(--muted); }
 .cacts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
 .cacts button { padding: 6px 10px; font-size: 12px; }
-
-.counterFooter { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.stockPrompt { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-.quickCraft { display: flex; gap: 6px; flex-wrap: wrap; }
-.quickCraft button { padding: 7px 11px; font-size: 12px; }
 
 .splitGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .subCol { display: flex; flex-direction: column; gap: 8px; }
 .colTitle { font-size: 12px; font-weight: 700; color: #8c5a08; letter-spacing: 0.3px; }
+
+.marketHeadRow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trendPill {
+  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
+}
+.trendPill.dip { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
+.trendPill.high { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+.tradeRows { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+
+.panel.recoveryOverlay { justify-content: space-between; flex-direction: column; align-items: stretch; padding: 54px 16px 146px; }
+.recTopOverlay { pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.recStepBar, .recMethodBar {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--line-gold); border-radius: 12px;
+  padding: 7px 12px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+}
+.recStep { font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+.recStep.active { background: var(--gold-soft); color: #8c5a08; border: 1px solid var(--line-gold); }
+.recStep.done { color: var(--ok); }
+.recExitBtn { padding: 4px 9px; font-size: 11px; margin-left: 4px; }
+.recBinTag { font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; font-weight: 600; }
+.recMethodBtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.recMethodBtns button { padding: 5px 10px; font-size: 11px; border-radius: 7px; }
+.recMethodBtns button.active { background: var(--gold-soft); border-color: var(--gold); color: #8c5a08; font-weight: 700; }
+.recDoneWrap { pointer-events: none; display: flex; justify-content: flex-end; align-items: center; margin: auto 0; }
+.recDoneCard { pointer-events: auto; }
+
+.scrapGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.scrapBin {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 11px 12px; display: flex; flex-direction: column; gap: 6px;
+}
+.scrapBin.hasData {
+  border-color: var(--line-gold);
+  background: linear-gradient(180deg, #fffcf6, var(--gold-soft));
+}
+.sbHead { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.sbHead b { font-size: 13px; color: var(--text); }
+.sbAmt { font-size: 14px; font-weight: 800; color: #8c5a08; font-variant-numeric: tabular-nums; }
+.sbDesc { font-size: 11px; color: var(--muted); line-height: 1.4; min-height: 30px; }
+.sbRates {
+  display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #475569;
+  padding-top: 5px; border-top: 1px dashed var(--line); font-variant-numeric: tabular-nums;
+}
+.scrapActions {
+  margin-top: 12px; padding: 11px 12px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.scrapSummary {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.scrapSummary b { color: var(--text); }
+
+.eggPanel {
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.eggGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.eggBadge {
+  background: var(--surface); border: 1px dashed var(--line); border-radius: 10px;
+  padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; opacity: 0.78;
+}
+.eggBadge.unlocked {
+  opacity: 1; border-style: solid; border-color: #c084fc;
+  background: linear-gradient(180deg, #faf5ff, #fffcf6);
+}
+.eggBadge b { font-size: 12px; color: #6b21a8; }
+.eggBadge:not(.unlocked) b { color: var(--muted); }
+.eggBadge span { font-size: 11px; color: #475569; line-height: 1.35; }
 
 .ulist, .glist { display: flex; flex-direction: column; gap: 7px; max-height: 240px; overflow-y: auto; }
 .urow, .grow {
@@ -256,6 +322,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 button.primary { background: linear-gradient(180deg, #f3c65f, #d4982a); color: #231807; border: none; font-weight: 700; }
 button.accent { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
 button.okBtn { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+button.dangerBtn { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; font-weight: 600; }
+button.dangerBtn:hover:not(:disabled) { border-color: var(--danger); background: #fee2e2; }
 button.ghostBtn { background: transparent; border-color: var(--line); color: var(--muted); }
 button:disabled { opacity: 0.42; cursor: not-allowed; }
 
@@ -285,6 +353,12 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 .nextEventBox b { color: #8c5a08; }
 .nextEventBox span { color: #475569; }
 
+.warnBox {
+  margin-top: 10px; padding: 9px 11px; border-radius: 10px;
+  background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+  font-size: 12px; line-height: 1.45;
+}
+
 .modalMask { position: fixed; inset: 0; z-index: 25; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: auto; }
 .modalBox { width: min(460px, 100%); background: var(--card); border: 1px solid var(--line-gold); border-radius: 16px; padding: 18px; box-shadow: 0 20px 55px rgba(15, 23, 42, 0.28); }
 .modalBox h2, .modalBox h3 { margin: 0 0 8px; font-size: 17px; color: #8c5a08; }
@@ -297,7 +371,11 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 @media (max-width: 720px) {
   .panel.shopOverlay { padding: 52px 10px 10px; }
   .bubbleZone { justify-content: center; align-items: flex-end; margin: auto 0 8px 0; }
-  .splitGrid, .showcaseGrid { grid-template-columns: 1fr; }
+  .splitGrid, .scrapGrid { grid-template-columns: 1fr; }
+  .eggGrid { grid-template-columns: 1fr 1fr; }
+  .panel.recoveryOverlay { padding: 50px 10px 156px; }
+  .recStepBar, .recMethodBar { padding: 6px 8px; gap: 5px; }
+  .recDoneWrap { justify-content: center; align-items: flex-end; margin: auto 0 6px; }
   .panel.inspect { justify-content: center; align-items: flex-end; background: rgba(234, 228, 218, 0.55); padding: 54px 10px 12px; }
   .card { padding: 14px 12px 12px; }
   .scoreBig { font-size: 36px; }
