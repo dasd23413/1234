@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261217q';
-import { Craft } from './craft.js?v=20261217q';
-import { Sfx } from './audio.js?v=20261217q';
-import { createScene2D } from './fallback2d.js?v=20261217q';
+import { CFG } from './config.js?v=20261217r';
+import { Craft } from './craft.js?v=20261217r';
+import { Sfx } from './audio.js?v=20261217r';
+import { createScene2D } from './fallback2d.js?v=20261217r';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -100,6 +100,7 @@ function saveNow() {
 function dailyRent() { return CFG.economy.dailyRentBase + Math.max(0, S.day - 1) * (CFG.economy.dailyRentStep || 0); }
 function stockCap() { return CFG.economy.stockCap; }
 function totalScrap() { const sc = S.scrap || {}; return round2((sc.edge || 0) + (sc.dust || 0) + (sc.ash || 0)); }
+function goldBarCount() { return (S.bars || []).filter((b) => b.grams >= 5).length; }
 function currentEvent() { return CFG.events.find((ev) => ev.id === S.eventId) || CFG.events[0]; }
 function dayMod() {
   const ev = currentEvent();
@@ -474,16 +475,16 @@ function finishTrade(cid, msg, good = true) {
 function tradeUsed(cid, lowball) {
   const c = S.customers.find((x) => x.cid === cid);
   if (!c) return;
+  const unit = (lowball ? c.lowPrice : c.unitPrice) * (c.fake && c.checked ? 0.5 : 1);
+  // 未验金的掺假金：按标称克重全价付款，但只得到一半真金克重；验金确认后才按 5 折价收购
+  const total = Math.round(c.grams * unit);
+  if (S.cash < total) { toast(`现金不足，收购需 ${fmt(total)} 币`); return; }
   if (lowball && Math.random() < CFG.economy.usedLowballLeave) {
     S.customers = S.customers.filter((x) => x.cid !== cid); selectedCid = null;
     react('annoyed'); sfx.click(); save(); render();
     toast(`压价太狠，${c.name} 扭头就走`);
     return;
   }
-  const unit = (lowball ? c.lowPrice : c.unitPrice) * (c.fake && c.checked ? 0.5 : 1);
-  // 未验金的掺假金：按标称克重全价付款，但只得到一半真金克重；验金确认后才按 5 折价收购
-  const total = Math.round(c.grams * unit);
-  if (S.cash < total) { toast(`现金不足，收购需 ${fmt(total)} 币`); return; }
   const realG = c.fake ? round2(c.grams * 0.5) : c.grams;
   S.cash -= total;
   bookBuyQty(realG, total);
@@ -567,7 +568,7 @@ function tradeSellJewel(cid) {
 
 function checkBoutique() {
   if (S.boutiqueUnlocked) return;
-  if (S.collectedCats.length >= 6 && S.bars.length >= 3) {
+  if (S.collectedCats.length >= 6 && goldBarCount() >= 3) {
     S.boutiqueUnlocked = true;
     sfx.chime(true);
     toast('✨ 展柜集齐 6 品类首饰与 3 根金条，升级「精品店」！工费 +3%，每天首位顾客必为加工单。');
@@ -611,7 +612,7 @@ function startActiveJob(o) {
   else if (jobType === 'repair' || jobType === 'engrave') deposit = Math.round(o.fee * 0.25);
 
   if (S.cash + deposit < buyCost + consumables) {
-    toast(`资金不足：本单补料与耗材需 ${fmt(buyCost + consumables)} 币，可先去「行情」卖金或把「3D 磨损回收」废料攒满 5g 提纯铸条，或找高利贷商人`);
+    toast(`资金不足：本单补料与耗材需 ${fmt(buyCost + consumables)} 币，可先去「行情」卖金或把「3D 磨损回收」废料攒满 1g 熔金豆/5g·10g 铸金条，或找高利贷商人`);
     return;
   }
   S.cash += deposit - buyCost - consumables;
@@ -754,7 +755,7 @@ function recPlanText(plan) {
 function enterRecovery() {
   const sc = S.scrap || { edge: 0, dust: 0, ash: 0 };
   const estRef = calcScrapEstimates(sc);
-  // 废料必须先攒够 5g 才能进入提纯；不足 5g 只能留在回收仓继续累计，不能称重换钱
+  // 废料先攒够 1g 才能进入提纯熔金豆；不足 1g 只能留在回收仓继续累计，不能称重换钱
   const enough = estRef.tot >= CFG.scrap.refineMinGram;
   rec = {
     stage: enough ? 'collect' : 'insufficient', method: 'refine',
@@ -908,7 +909,7 @@ function awardGoal(kind) {
   if (S.goalDone[kind]) return;
   S.goalDone[kind] = true;
   const r = rewards[kind] || 50;
-  S.cash += r; S.dailyLedger.goalRev += r; S.weekNet += r;
+  S.cash += r; S.dailyLedger.goalRev += r;
   sfx.chime(true);
   toast(`🎯 今日小目标达成「${labels[kind]}」：+${r} 币`);
 }
@@ -964,10 +965,8 @@ function deliver() {
   const workName = genWorkName(cat.id, a.spec && a.spec.pattern);
   S.worksLog.unshift({ day: S.day, name: workName, cat: cat.name, catId: cat.id, score: totalScore, tier: result.tier.name });
   if (S.worksLog.length > 30) S.worksLog.length = 30;
-  const orderProfit = balance - a.buyCost - a.consumables;
+  const orderProfit = balance + (a.deposit || 0) - a.buyCost - a.consumables;
   if (orderProfit > S.weekBest) { S.weekBest = orderProfit; S.weekBestName = workName; }
-  S.weekNet += orderProfit;
-  if (totalScore >= 92 && S.weekBest > 0) { /* best tracked */ }
 
   const shownText = (() => {
     const tpl = CFG.customers.find((t) => t.id === a.archetype) || CFG.customers[0];
@@ -1039,6 +1038,7 @@ function pickNextEvent() {
   const pool = evs.filter((ev) => {
     const isBad = ev.kind === 'bad';
     if (S.day + 1 <= 3 && isBad) return false;
+    if (dayMod().neutralOnly && isBad) return false; // 花 300 币走关系：下一日不抽负面事件
     if (S.fabBonus) return ev.kind === 'good';
     return true;
   });
@@ -1341,7 +1341,7 @@ function shopHTML() {
       <div class="bubbleActs">
         <button class="accent" data-act="drawer" data-tab="market">今日行情 (${S.goldPrice}/g)</button>
         <button class="okBtn" data-act="enterRecovery">3D 磨损回收 (${fmt(scrapSum, 2)}g)</button>
-        <button class="primary" data-act="nextday">打烊日结（扣租 −${fmt(dailyRent())}）</button>
+        <button class="primary" data-act="nextday" ${S.active ? 'disabled title="请先完成进行中的订单"' : ''}>打烊日结（扣租 −${fmt(dailyRent())}）</button>
       </div>
     </div>`;
   const goalsHtml = S.day <= 3 ? `<div class="goalBar">
@@ -1377,12 +1377,12 @@ function shopHTML() {
   <div class="shopBottomBar">
     <div class="barNav">
       <button class="${shopDrawer === 'market' ? 'active' : ''}" data-act="drawer" data-tab="market">行情 (${S.goldPrice}/g)</button>
-      <button class="${shopDrawer === 'showcase' ? 'active' : ''}" data-act="drawer" data-tab="showcase">展柜 (${S.bars.length}金条/${S.showcase.length}首饰)</button>
+      <button class="${shopDrawer === 'showcase' ? 'active' : ''}" data-act="drawer" data-tab="showcase">展柜 (${S.bars.length}金条豆/${S.showcase.length}首饰)</button>
       <button class="${shopDrawer === 'loan' ? 'active' : ''}" data-act="drawer" data-tab="loan">高利贷${S.loan ? ' · 待还' : ''}</button>
       <button class="${shopDrawer === 'book' ? 'active' : ''}" data-act="drawer" data-tab="book">收藏册</button>
       <button data-act="enterRecovery">3D 磨损回收 (${fmt(scrapSum, 2)}g)</button>
       ${S.active ? `<button class="primary" data-act="resume">继续制作</button>` : ''}
-      <button class="closeDayBtn" data-act="nextday">打烊日结 (−${fmt(dailyRent())})</button>
+      <button class="closeDayBtn" data-act="nextday" ${S.active ? 'disabled title="请先完成进行中的订单"' : ''}>打烊日结 (−${fmt(dailyRent())})</button>
     </div>
     <div class="barTools">
       <button class="ghostBtn" data-act="sound">音效:${sfx.enabled ? '开' : '关'}</button>
@@ -1456,7 +1456,7 @@ function drawerHTML() {
     <div class="showGrid">${barSlots.join('')}</div>
     <div class="colTitle" style="margin-top:14px">我的首饰展柜（二手收购 · 加价出售）</div>
     <div class="showGrid">${showSlots.join('')}</div>
-    <div class="note" style="margin-top:10px">精品店收集进度：已拥有 ${S.collectedCats.length}/6 品类${collectedNames.length ? '（' + collectedNames.join('、') + '）' : ''}；金条 ${S.bars.length}/3 根。${missing.length ? '还缺：' + missing.join('、') : ''}${S.boutiqueUnlocked ? ' · ★ 精品店已解锁！' : ''}</div>`;
+    <div class="note" style="margin-top:10px">精品店收集进度：已拥有 ${S.collectedCats.length}/6 品类${collectedNames.length ? '（' + collectedNames.join('、') + '）' : ''}；金条 ${goldBarCount()}/3 根。${missing.length ? '还缺：' + missing.join('、') : ''}${S.boutiqueUnlocked ? ' · ★ 精品店已解锁！' : ''}</div>`;
   } else if (shopDrawer === 'loan') {
     const days = S.loan ? Math.max(1, S.day - S.loan.borrowDay) : 0;
     const line = CFG.loanSharkLines[clamp((S.loan ? loanDaysLeft() : 0), 0, CFG.loanSharkLines.length - 1)];
@@ -1482,10 +1482,10 @@ function drawerHTML() {
     const works = S.worksLog.length ? S.worksLog.map((w) => `<div class="showSlot"><b>【${w.name}】</b><span>第 ${w.day} 日 · ${w.cat} · ${w.tier} ${w.score} 分</span></div>`).join('') : '<div class="note">还没有交付过作品，去接待第一位顾客吧。</div>';
     content = `
     <div class="colTitle">精品店进度</div>
-    <div class="note" style="margin-top:2px">首饰展柜曾拥有 6 种不同品类 + 金条展柜 3 根 → 解锁「精品店」招牌（工费 +3%，每天首位顾客必为加工单）。</div>
+    <div class="note" style="margin-top:2px">首饰展柜曾拥有 6 种不同品类 + 金条展柜 3 根（≥5g 金条，1g 金豆不计入） → 解锁「精品店」招牌（工费 +3%，每天首位顾客必为加工单）。</div>
     <div class="goalBar">
       <span class="goalChip ${S.collectedCats.length >= 6 ? 'done' : ''}">首饰品类 ${S.collectedCats.length}/6</span>
-      <span class="goalChip ${S.bars.length >= 3 ? 'done' : ''}">金条 ${Math.min(S.bars.length, 3)}/3</span>
+      <span class="goalChip ${goldBarCount() >= 3 ? 'done' : ''}">金条 ${Math.min(goldBarCount(), 3)}/3</span>
       <span class="goalChip ${S.boutiqueUnlocked ? 'done' : ''}">${S.boutiqueUnlocked ? '★ 精品店已解锁' : '精品店未解锁'}</span>
     </div>
     <div class="colTitle" style="margin-top:14px">作品收藏册</div>
@@ -2129,7 +2129,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261217q');
+      const mod = await import('./scene3d.js?v=20261217r');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }
