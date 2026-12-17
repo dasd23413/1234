@@ -382,3 +382,143 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .brow .bl { width: 104px; }
   .panel.work { padding: 0 10px 156px 10px; }
 }
+/* ===== v4 改版补充样式 ===== */
+/* 顶部通栏工序条（不遮挡 3D 操作区） */
+#hud {
+  position: absolute; left: 12px; right: 12px; top: 58px; bottom: auto;
+  width: auto; max-width: none; transform: none;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 7px 12px; border-radius: 12px;
+  background: rgba(23, 30, 38, 0.88); color: #f8fafc;
+  pointer-events: none; z-index: 30;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+#hud.hidden { display: none; }
+#hud .hudRowA { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#hud .hudRowB { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#hud #hudStage { font-weight: 700; font-size: 13px; white-space: nowrap; }
+#hud .gauge { flex: 1 1 140px; height: 8px; min-width: 100px; background: rgba(255,255,255,.16); border-radius: 6px; overflow: hidden; }
+#hud .gauge i { display: block; height: 100%; width: 0%; background: #e8be6b; border-radius: 6px; transition: width .08s linear; }
+#hud #hudVals { font-size: 12px; opacity: .92; white-space: nowrap; }
+#hud #hudTip { font-size: 12px; opacity: .82; flex: 1 1 220px; }
+#hud #hudExtra { display: flex; align-items: center; }
+#hud .dock, #hud .dock button { pointer-events: auto; }
+#hud .dock { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+#hud .dock button { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+@media (max-width: 900px) {
+  #hud { top: 92px; }
+  #hud .hudRowB { align-items: flex-start; }
+  #hud #hudTip { flex-basis: 100%; }
+}
+
+/* 顾客卡片 / 队列 */
+.custBubble { pointer-events: auto; }
+.dismissBtn { background: rgba(255,255,255,.12); color: #f1f5f9; border: 1px solid rgba(255,255,255,.25); }
+.ghostBtn { opacity: .9; }
+.haggleBtn { position: relative; }
+.haggleLeftTag { font-size: 11px; opacity: .8; margin-left: 4px; }
+.storyLine { font-size: 12px; opacity: .75; font-style: italic; margin-top: 2px; }
+.custLineBox { font-size: 13px; line-height: 1.5; margin-top: 4px; }
+
+/* 交易顾客卡片 */
+.tradeCard { border-left: 4px solid #e8be6b; }
+.tradePriceRow { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+.tradePriceRow b { color: #fde68a; }
+
+/* 顶部事件横幅 + 流行款 */
+.evBanner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hotCatTag { padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }
+.nightTag { padding: 2px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1; font-size: 12px; }
+
+/* 抽屉 / 展柜 */
+.drawerTabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 14px 0; }
+.drawerTabs button { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); background: #fff; cursor: pointer; }
+.drawerTabs button.active { background: #2d4452; color: #fff; }
+.showGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.showSlot { border: 1px dashed rgba(0,0,0,.18); border-radius: 10px; padding: 8px; font-size: 12px; background: rgba(255,255,255,.6); }
+.showSlot.empty { opacity: .55; display: flex; align-items: center; justify-content: center; min-height: 62px; }
+.showSlot b { display: block; margin-bottom: 2px; }
+.showSlot .acts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.showSlot .acts button { padding: 3px 8px; font-size: 11px; border-radius: 6px; cursor: pointer; }
+.barIcon { display: inline-block; width: 34px; height: 12px; border-radius: 3px; background: linear-gradient(180deg,#ffe28a,#c78d24); margin-right: 4px; vertical-align: middle; }
+.pillTag { display: inline-block; padding: 1px 6px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 11px; margin-right: 4px; }
+.goalBar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.goalChip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.goalChip.done { background: #d1fae5; text-decoration: line-through; opacity: .75; }
+
+/* 工具间 */
+.toolRoomPanel { pointer-events: none; }
+.toolsGrid { pointer-events: auto; position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+.toolBtn { padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(23,30,38,.86); color: #f8fafc; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.toolBtn:hover { background: #2d4452; }
+.toolHint { pointer-events: none; position: absolute; left: 50%; top: 120px; transform: translateX(-50%); background: rgba(23,30,38,.86); color: #fde68a; padding: 8px 16px; border-radius: 10px; font-size: 14px; text-align: center; }
+
+/* 贷款 / 高利贷 */
+.loanTiers { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.loanTier { flex: 1 1 140px; border: 1px solid rgba(0,0,0,.12); border-radius: 12px; padding: 10px; background: #fff; cursor: pointer; text-align: left; }
+.loanTier:hover { border-color: #c78d24; }
+.loanTier b { font-size: 16px; color: #92400e; }
+.loanTier span { display: block; font-size: 12px; margin-top: 4px; color: #475569; }
+.loanTier.disabled { opacity: .45; cursor: not-allowed; }
+.loanSharkBox { background: linear-gradient(135deg,#1e293b,#334155); color: #f8fafc; border-radius: 14px; padding: 16px; }
+.loanSharkBox .sharkAvatar { font-size: 34px; }
+.declineBtn { background: #e2e8f0; color: #334155; }
+
+/* 事件二选一 / 周报 / 目标 */
+.choiceBtns { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.choiceBtns button { text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); background: #fff; cursor: pointer; font-size: 13px; }
+.choiceBtns button:hover { border-color: #c78d24; background: #fffbeb; }
+.weeklyBox { margin-top: 12px; padding: 12px; border-radius: 12px; background: #fff7e6; border: 1px solid #f3d19c; }
+.weeklyGrade { font-size: 26px; font-weight: 800; color: #b45309; }
+.comboBadge { font-size: 12px; padding: 2px 7px; border-radius: 999px; background: rgba(253,224,71,.18); color: #fde68a; white-space: nowrap; }
+.comboBadge.active { background: #f59e0b; color: #1f2937; font-weight: 700; }
+
+/* 首日引导 */
+.tutorialBox { position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; max-width: 92vw; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 25; }
+.tutorialTip { background: rgba(23,30,38,.9); color: #fef3c7; padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center; }
+
+/* 动画：卡片入场 / 提示 */
+@keyframes jjPop { 0% { transform: scale(.86); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.custBubble { animation: jjPop .22s ease-out; }
+@keyframes jjShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.shake { animation: jjShake .28s; }
+@keyframes jjGlow { 0%,100% { box-shadow: 0 0 0 rgba(245,158,11,0); } 50% { box-shadow: 0 0 22px rgba(245,158,11,.75); } }
+.goldGlow { animation: jjGlow 1.1s ease-in-out infinite; }
+.boutiqueSign { font-weight: 800; letter-spacing: .08em; color: #b45309; }
+
+/* v4 修正：HUD 文字对比度（覆盖旧版深色文字） */
+#hud #hudStage { color: #fde68a !important; }
+#hud #hudVals { color: #e2e8f0 !important; opacity: 1; }
+#hud #hudTip { color: #cbd5e1 !important; opacity: 1; }
+#hud .comboBadge { color: #fde68a; }
+
+/* ===== v4 修正 2：HUD/顶栏自适应防溢出、防拖动误选文字 ===== */
+#app, #hud, #topbar { -webkit-user-select: none; user-select: none; }
+#topbar { flex-wrap: nowrap; overflow: hidden; }
+#topbar .brand { flex: 0 0 auto; }
+#topbar .stat { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+#topbar .stat span { white-space: nowrap; }
+#hud { left: 10px; right: 10px; box-sizing: border-box; overflow: hidden; }
+#hud .hudRowA { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
+#hud #hudStage { flex: 0 0 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .gauge { flex: 1 1 60px; min-width: 40px; }
+#hud #hudVals { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+#hud .hudRowB { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+#hud #hudTip { flex: 1 1 200px; min-width: 0; white-space: normal; }
+#hud #hudExtra { flex: 0 1 300px; min-width: 120px; display: flex; align-items: center; }
+#hud #hudExtra .tempBar { flex: 1 1 auto; width: auto; min-width: 120px; margin: 0; }
+#hud .dock { margin-left: auto; flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#hud .dock .autoNote { background: rgba(253,224,71,.14); color: #fde68a; border: 1px solid rgba(253,224,71,.36); padding: 4px 10px; border-radius: 8px; font-size: 12px; box-shadow: none; white-space: nowrap; }
+#hud .dock button { background: #e8be6b; color: #1f2937; border: 1px solid rgba(255,255,255,.25); font-weight: 700; }
+#hud .dock button.primary { background: #f59e0b; color: #1f2937; }
+#hud .dock button.accent { background: #fbbf24; color: #1f2937; }
+#hud .dock button.ghostBtn { background: rgba(255,255,255,.16); color: #f1f5f9; }
+@media (max-width: 1024px) {
+  #topbar { flex-wrap: wrap; overflow: visible; }
+  #topbar .stat { flex-wrap: wrap; }
+  #hud .hudRowA { flex-wrap: wrap; }
+  #hud #hudVals { white-space: normal; }
+}
+
+/* 1g 金豆图标：圆润小金豆，不是长条金条 */
+.barIcon.bean { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7cf, #f5c542 55%, #a96f12); box-shadow: 0 0 4px rgba(245,197,66,.6); vertical-align: -1px; }

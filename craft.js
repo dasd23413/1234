@@ -1,4 +1,4 @@
-﻿// 加工数据层：厚度图 h / 粗糙度图 rough / 温度图 temp 与模拟规则
+// 加工数据层：厚度图 h / 粗糙度图 rough / 温度图 temp 与模拟规则
 // 3D 场景与 2D 备用模式共用同一份数据与判定，保证两种模式评分口径一致。
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -373,17 +373,19 @@ export class Craft {
   _calcMelt() {
     const { N } = this;
     const m = this.cfg.melt;
-    let sum = 0, sum2 = 0, tSum = 0, tMax = 0;
+    let sum = 0, tSum = 0, tMax = 0, inBand = 0, heated = 0;
     for (let k = 0; k < N; k++) {
-      const b = Math.min(1, this.band[k] / m.BAND_HOLD);
-      sum += b; sum2 += b * b;
+      const covK = Math.min(1, this.band[k] / m.BAND_HOLD);
+      sum += covK;
       const t = this.temp[k];
       tSum += t; if (t > tMax) tMax = t;
+      if (t >= m.T_BAND_LO && t <= m.T_BAND_HI) inBand++;
+      if (t >= m.T_BAND_LO * 0.55) heated++;
     }
     const cov = sum / N;
-    const mean = cov;
-    const sd = Math.sqrt(Math.max(0, sum2 / N - mean * mean));
-    const even = cov > 0.02 ? 1 - clamp(sd / (mean + 0.02) / 0.55, 0, 1) : 0;
+    const tempShare = heated > 0 ? inBand / heated : 0;
+    // 新公式：均匀 = 覆盖进度×0.6 + 温控带内占比×0.4（平滑 0→1，不再恒为 0）
+    const even = clamp(cov * 0.6 + tempShare * 0.4, 0, 1);
     const score = clamp(100 * (0.72 * cov + 0.28 * even) - 15 * this.overheatMelt, 0, 100);
     return {
       coverage: cov, even, score, tMax, tAvg: tSum / N, overheat: this.overheatMelt,
@@ -654,37 +656,19 @@ export class Craft {
     return parts[0][0];
   }
 
-  // 根据本次加工过程与损耗，生成三类磨损金料（边角剪料 / 打磨金粉 / 氧化灰渣）
+  // 废料按成品克重 1.2% 计提：边角 0.6% / 金粉 0.48% / 灰渣 0.12%；返工 +0.5%，失败 +1%
   scrapBreakdown(weight, feed, reworks = 0, failed = false) {
-    const r2 = (v) => Math.round(Math.max(0, v) * 100) / 100;
-    const jt = this.jobType || 'bespoke';
-    const rwExtra = reworks * (jt === 'bespoke' ? weight * 0.02 : 0.12);
-    const ashExtra = this.overheatMelt * 0.08 + Math.min(0.25, this.burnCount * 0.04);
-    let edge = 0, dust = 0, ash = 0;
-
-    if (jt === 'bespoke') {
-      const base = Math.max(0.25, (feed || weight) - weight) + rwExtra;
-      edge = base * 0.56;
-      dust = base * (this.hasEngrave() ? 0.34 : 0.28) + (this.hasEngrave() ? 0.12 : 0.04);
-      ash = base * 0.16 + ashExtra;
-      if (failed) {
-        // 定制失败：整件废坯回收到磨损池（约 78% 拆解为边角料与灰渣）
-        edge += weight * 0.58;
-        ash += weight * 0.20;
-      }
-    } else if (jt === 'repair') {
-      edge = 0.16 + rwExtra * 0.6;
-      dust = 0.15 + rwExtra * 0.4;
-      ash = 0.07 + ashExtra;
-    } else if (jt === 'engrave') {
-      edge = 0.04;
-      dust = 0.26 + rwExtra;
-      ash = 0.03;
-    } else {
-      edge = 0.02;
-      dust = 0.18 + rwExtra * 0.5;
-      ash = 0.03 + ashExtra * 0.6;
-    }
-    return { edge: r2(edge), dust: r2(dust), ash: r2(ash) };
+    const r3 = (v) => Math.round(Math.max(0, v) * 1000) / 1000;
+    const sc = this.cfg.scrap || {};
+    const ratio = sc.ratio || { edge: 0.006, dust: 0.0048, ash: 0.0012 };
+    const w = Math.max(0.1, weight || 0);
+    const extra = (reworks || 0) * (sc.reworkAdd || 0.005) + (failed ? (sc.failedAdd || 0.010) : 0);
+    const base = w * (ratio.edge + ratio.dust + ratio.ash + extra);
+    const sumR = ratio.edge + ratio.dust + ratio.ash;
+    return {
+      edge: r3(base * ratio.edge / sumR),
+      dust: r3(base * ratio.dust / sumR),
+      ash: r3(base * ratio.ash / sumR)
+    };
   }
 }
