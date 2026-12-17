@@ -1304,8 +1304,30 @@ export function createScene3D(THREE, container, craft, CFG) {
     const g = new THREE.Group(); td.make(g);
     g.position.set(toolWallXs[i], 5.35, -10.2); toolWallGrp.add(g);
     const label = makeToolLabel(td.name); label.position.set(toolWallXs[i], 3.55, -10.35); toolWallGrp.add(label);
-    toolWallItems.push({ id: td.id, name: td.name, grp: g, ring: glowRing, baseY: 5.35, worldX: toolWallXs[i], worldY: 5.35, worldZ: -10.2, phase: i * 1.3 });
+    toolWallItems.push({ id: td.id, name: td.name, grp: g, ring: glowRing, holder, label, baseY: 5.35, worldX: toolWallXs[i], worldY: 5.35, worldZ: -10.2, phase: i * 1.3 });
   });
+  // 竖屏手机：把 5 件工具重排成 3+2 两行并收窄洞洞板，避免横排被屏幕裁掉
+  function applyToolWallLayout() {
+    const narrow = (camera.aspect || 1) < 0.78;
+    if (narrow) {
+      pegboard.scale.set(0.5, 1.38, 1); pegboard.position.y = 4.7;
+      pegFrame.scale.set(0.5, 1.42, 1); pegFrame.position.y = 4.7;
+    } else {
+      pegboard.scale.set(1, 1, 1); pegboard.position.y = 5.0;
+      pegFrame.scale.set(1, 1, 1); pegFrame.position.y = 5.0;
+    }
+    const xs = narrow ? [-2.42, 0, 2.42, -1.35, 1.35] : toolWallXs;
+    const ys = narrow ? [7.05, 7.05, 7.05, 3.4, 3.4] : [5.35, 5.35, 5.35, 5.35, 5.35];
+    const lys = narrow ? [5.3, 5.3, 5.3, 1.72, 1.72] : [3.55, 3.55, 3.55, 3.55, 3.55];
+    toolWallItems.forEach((it, i) => {
+      it.worldX = xs[i]; it.worldY = ys[i]; it.baseY = ys[i];
+      it.holder.position.set(xs[i], ys[i], -10.5);
+      it.ring.position.set(xs[i], ys[i], -10.38);
+      it.grp.position.set(xs[i], ys[i], -10.2);
+      it.label.position.set(xs[i], lys[i], -10.35);
+      if (narrow) it.label.scale.set(1.86, 0.52, 1); else it.label.scale.set(2.3, 0.65, 1);
+    });
+  }
   toolWallGrp.visible = false; scene.add(toolWallGrp);
 
   // ---- 3D 展柜：金条展柜（左）+ 我的首饰展柜（右），均为 6 格玻璃柜 ----
@@ -1410,6 +1432,7 @@ export function createScene3D(THREE, container, craft, CFG) {
     camera.aspect = Wc / Hc; portrait = camera.aspect < 0.95;
     camera.fov = portrait ? 54 : 42;
     applyShopLayout();
+    applyToolWallLayout();
     if (prevMode !== 'result' && prevMode !== 'done') workGroup.rotation.y = portrait ? Math.PI / 2 : 0;
     computeBaseDist();
     if (!camInit) {
@@ -1425,8 +1448,13 @@ export function createScene3D(THREE, container, craft, CFG) {
     const d = baseDist;
     const asp = camera.aspect || 1;
     if (md === 'tools') {
-      _camDesired.set(0, portrait ? 6.2 : 5.6, portrait ? 16.4 : 13.8);
-      _lookDesired.set(0, 4.4, -9.5);
+      if (asp < 0.78) {
+        _camDesired.set(0, 5.1, 7.9);
+        _lookDesired.set(0, 4.7, -10.4);
+      } else {
+        _camDesired.set(0, portrait ? 6.2 : 5.6, portrait ? 16.4 : 13.8);
+        _lookDesired.set(0, 4.4, -9.5);
+      }
     } else if (md === 'shop' || md === 'order') {
       if (asp < 0.78) {
         const pullZ = asp < 0.52 ? 20.6 : 18.6;
@@ -1443,8 +1471,8 @@ export function createScene3D(THREE, container, craft, CFG) {
       const rs = recArg ? recArg.stage : 'collect';
       if (rs === 'collect' || rs === 'empty') {
         if (portrait) {
-          _camDesired.set(-1.3, 9.6, 10.6);
-          _lookDesired.set(-1.4, 0.6, 0.5);
+          _camDesired.set(-1.4, 9.8, 12.2);
+          _lookDesired.set(-1.35, 0.95, 0.55);
         } else {
           _camDesired.set(-1.4, 7.6, 8.6);
           _lookDesired.set(-1.4, 0.6, 0.5);
@@ -1664,6 +1692,7 @@ export function createScene3D(THREE, container, craft, CFG) {
 
       const shopState = extra.shopState || {};
       toolWallGrp.visible = md === 'tools';
+      pegGrp.visible = md !== 'tools';
       if (md === 'tools') {
         const tf = shopState.toolFly || null;
         for (const it of toolWallItems) {

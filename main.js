@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261217t';
-import { Craft } from './craft.js?v=20261217t';
-import { Sfx } from './audio.js?v=20261217t';
-import { createScene2D } from './fallback2d.js?v=20261217t';
+import { CFG } from './config.js?v=20261217u';
+import { Craft } from './craft.js?v=20261217u';
+import { Sfx } from './audio.js?v=20261217u';
+import { createScene2D } from './fallback2d.js?v=20261217u';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -1307,6 +1307,7 @@ function render() {
   updateTopbar();
   const p = $('panel');
   const hud = $('hud');
+  p.style.paddingTop = '';
   hudCache.dock = ''; hudCache.extra = '';
   if (S.bankrupt) {
     p.className = 'panel shopOverlay';
@@ -1339,7 +1340,7 @@ function render() {
     p.className = 'panel work recoveryOverlay';
     p.innerHTML = recoveryHTML();
     hud.classList.remove('hidden');
-    lastHudT = 0; updateRecoveryHud(performance.now() + 200);
+    lastHudT = 0; updateRecoveryHud(performance.now() + 200); syncRecoveryTop();
   } else if (mode === 'work') {
     p.className = 'panel work';
     p.innerHTML = '';
@@ -2003,6 +2004,15 @@ function updateHud(now) {
   if (extra && hudCache.extra !== gaugeHtml) { hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml; }
 }
 
+function syncRecoveryTop() {
+  if (mode !== 'recovery') return;
+  const p = $('panel'), hud = $('hud');
+  if (!p || !hud || hud.classList.contains('hidden')) return;
+  const bottom = Math.round(hud.getBoundingClientRect().bottom + 8);
+  const top = Math.max(136, bottom);
+  if (p.style.paddingTop !== top + 'px') p.style.paddingTop = top + 'px';
+}
+
 function updateRecoveryHud(now) {
   if (now - lastHudT < 80) return;
   lastHudT = now;
@@ -2053,6 +2063,7 @@ function updateRecoveryHud(now) {
   if (hudCache.bar !== w.toFixed(1)) { hudCache.bar = w.toFixed(1); $('gBar').style.width = hudCache.bar + '%'; $('gBar').style.background = prog >= 0.99 ? 'var(--ok)' : 'var(--gold)'; }
   const extra = $('hudExtra');
   if (extra && hudCache.extra !== gaugeHtml) { hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml; }
+  syncRecoveryTop();
 }
 
 // ================= 输入与主循环 =================
@@ -2353,7 +2364,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261217t');
+      const mod = await import('./scene3d.js?v=20261217u');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }

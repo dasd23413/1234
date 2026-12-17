@@ -529,6 +529,51 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 .goldGlow { animation: jjGlow 1.1s ease-in-out infinite; }
 .boutiqueSign { font-weight: 800; letter-spacing: .06em; color: #b45309; }
 
+/* ---- 首饰盒质检 / 交付结算卡片（v4 新模板样式） ---- */
+.inspectCard { width: min(460px, 100%); max-height: 100%; overflow-y: auto; padding: 14px 16px; }
+.inspectCard h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 3px; }
+.inspectScoreRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 2px 0 4px; }
+.inspectScoreRow .scoreBig { margin: 0; font-size: 38px; line-height: 1.05; }
+.tierPill {
+  display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+  background: var(--gold-soft); border: 1px solid var(--line-gold); color: #8c5a08;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.tierPill.isLow { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+.inspectStatusRow { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 12px; color: var(--muted); margin: 0 0 7px; line-height: 1.4; }
+.inspectStatusRow b { color: var(--text); }
+.comboTagLite { padding: 1px 7px; border-radius: 999px; background: #fff7e6; border: 1px solid #f3d19c; color: #b45309; font-weight: 700; font-size: 11px; }
+.inspectBars {
+  display: flex; flex-direction: column; gap: 2px; margin: 4px 0 7px;
+  padding: 6px 8px; border-radius: 10px; background: rgba(247, 243, 235, 0.78); border: 1px solid var(--line);
+}
+.inspectBars .brow { margin: 2px 0; }
+.reportList { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.reportRow {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.4;
+}
+.reportRow .rLabel { color: var(--muted); flex: 0 0 auto; }
+.reportRow .rVal { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.reportRow.isHighlight {
+  background: var(--gold-soft); margin: 4px -6px 2px; padding: 7px 8px;
+  border-radius: 8px; border-bottom-color: transparent;
+}
+.reportRow.isHighlight .rLabel { color: #8c5a08; font-weight: 700; }
+.reportRow.isHighlight .rVal { font-size: 14px; font-weight: 800; color: #8c5a08; }
+.reportRow.isSub { font-size: 11px; padding: 3px 2px; border-bottom-style: dashed; }
+.reportRow.isSub .rLabel { padding-left: 6px; }
+.reportRow.isSub .rVal { color: #475569; font-weight: 500; }
+.custQuoteLine {
+  margin-top: 7px; padding: 7px 9px; border-radius: 9px;
+  background: var(--surface); border: 1px dashed var(--line-gold);
+  font-size: 12px; color: #475569; line-height: 1.45;
+}
+.inspectCard .actions { margin-top: 10px; }
+.inspectCard .actions button { flex: 1 1 auto; min-height: 40px; }
+.emptyBubble { text-align: left; }
+.emptyBubble .bubbleActs { flex-wrap: wrap; }
+
 /* ---- 矮屏桌面（如 1366x768 Windows 笔记本）自适应 ---- */
 @media (max-height: 760px) and (min-width: 721px) {
   .custBubble { max-height: min(64vh, 360px); padding: 9px 12px; gap: 5px; }
@@ -578,14 +623,40 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .finCell { padding: 4px 6px; }
   .finCell b { font-size: 11.5px; }
   .bubbleActs button { padding: 7px 6px; font-size: 12px; min-height: 36px; }
-  .shopBottomBar { padding: 6px 8px; border-radius: 12px; gap: 6px; }
+  .shopBottomBar { padding: 6px 8px; border-radius: 12px; gap: 5px 6px; flex-wrap: wrap; }
+  .barNav { flex: 1 1 100%; flex-wrap: wrap; overflow-x: visible; row-gap: 5px; }
   .barNav button { padding: 7px 9px; font-size: 11px; }
-  .closeDayBtn { padding: 7px 9px; font-size: 11px; }
+  .barTools { flex: 1 1 100%; }
+  .closeDayBtn { width: 100%; padding: 8px 10px; font-size: 12px; }
   .splitGrid, .scrapGrid { grid-template-columns: 1fr; }
   .panel.recoveryOverlay { padding: calc(150px + env(safe-area-inset-top, 0px)) 10px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .recStepBar, .recMethodBar { padding: 5px 8px; gap: 4px; font-size: 11px; }
   .recDoneWrap { justify-content: center; align-items: flex-end; margin: auto 0 6px; }
-  .panel.inspect { justify-content: center; align-items: flex-end; background: rgba(234, 228, 218, 0.55); padding: calc(66px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .panel.inspect {
+    justify-content: center; align-items: flex-end;
+    background: linear-gradient(180deg, rgba(234, 228, 218, 0) 0%, rgba(234, 228, 218, 0) 22%, rgba(234, 228, 218, 0.58) 100%);
+    padding: calc(62px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .inspectCard { width: 100%; padding: 12px 12px 11px; border-radius: 14px; }
+  .inspectCard h2 { font-size: 15px; margin-bottom: 1px; }
+  .inspectCard .sub { font-size: 11px; margin: 2px 0 3px; }
+  .inspectScoreRow .scoreBig { font-size: 31px; }
+  .tierPill { font-size: 11px; padding: 3px 8px; }
+  .inspectStatusRow { font-size: 11px; margin-bottom: 5px; gap: 2px 8px; }
+  .inspectBars { padding: 4px 7px; margin: 3px 0 5px; gap: 1px; }
+  .inspectBars .brow { font-size: 11px; gap: 5px; margin: 1px 0; }
+  .inspectBars .brow .bl { width: 104px; white-space: nowrap; gap: 4px; }
+  .inspectBars .brow .bv { width: 34px; }
+  .reportRow { padding: 4px 2px; font-size: 11.5px; gap: 8px; }
+  .reportRow.isHighlight { margin: 3px -4px 2px; padding: 6px 6px; }
+  .reportRow.isHighlight .rVal { font-size: 13px; }
+  .reportRow.isSub { font-size: 10.5px; padding: 3px 2px; }
+  .custQuoteLine { font-size: 11.5px; padding: 6px 8px; margin-top: 5px; }
+  .inspectCard .actions { margin-top: 7px; gap: 6px; }
+  .inspectCard .actions button { padding: 9px 10px; font-size: 12.5px; min-height: 38px; }
+  .emptyBubble .bubbleActs { flex-wrap: wrap; }
+  .emptyBubble .bubbleActs button { flex: 1 1 44%; }
+  .recExitBtn { display: none; }
   .card { padding: 12px; }
   .scoreBig { font-size: 32px; }
   .brow .bl { width: 100px; }
