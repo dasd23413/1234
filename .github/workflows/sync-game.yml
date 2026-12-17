@@ -1,8 +1,5 @@
 name: sync-game
-on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/sync-game.yml']
+on: push
 permissions:
   contents: write
 jobs:
