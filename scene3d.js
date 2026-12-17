@@ -666,60 +666,6 @@ export function createScene3D(THREE, container, craft, CFG) {
   sweepBrush.visible = false;
   scene.add(sweepBrush);
 
-  // 3D 水洗淘金铜盘（步骤2 wash 模式）
-  const recWashGrp = new THREE.Group();
-  recWashGrp.position.set(0.35, GROUND, 0.45);
-  recWashGrp.visible = false;
-  scene.add(recWashGrp);
-  const copperMat = new THREE.MeshStandardMaterial({ color: 0xc26d38, metalness: 0.85, roughness: 0.34, side: THREE.DoubleSide });
-  const wbWall = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 1.35, 0.88, 40, 1, true), copperMat);
-  wbWall.position.y = 0.44; recWashGrp.add(wbWall);
-  const wbBottom = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.08, 36), new THREE.MeshStandardMaterial({ color: 0x7c3e1d, metalness: 0.72, roughness: 0.48 }));
-  wbBottom.position.y = 0.04; recWashGrp.add(wbBottom);
-  const wbRim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.09, 12, 44), copperMat);
-  wbRim.rotation.x = Math.PI / 2; wbRim.position.y = 0.88; recWashGrp.add(wbRim);
-
-  const swirlCv = document.createElement('canvas'); swirlCv.width = 256; swirlCv.height = 256;
-  const swx = swirlCv.getContext('2d');
-  swx.fillStyle = '#0ea5e9'; swx.fillRect(0, 0, 256, 256);
-  for (let a = 0; a < 4; a++) {
-    swx.save(); swx.translate(128, 128); swx.rotate((a * Math.PI) / 2);
-    swx.strokeStyle = 'rgba(224,242,254,0.55)'; swx.lineWidth = 6;
-    swx.beginPath();
-    for (let t = 0; t <= 24; t++) {
-      const f = t / 24, rad = f * 114, ang = f * Math.PI * 1.45;
-      if (t === 0) swx.moveTo(0, 0); else swx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-    }
-    swx.stroke(); swx.restore();
-  }
-  const swirlTex = new THREE.CanvasTexture(swirlCv); swirlTex.colorSpace = THREE.SRGBColorSpace;
-  const recWaterDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.16, 1.95, 0.06, 40),
-    new THREE.MeshStandardMaterial({ map: swirlTex, color: 0x7dd3fc, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.78 })
-  );
-  recWaterDisc.position.y = 0.72; recWashGrp.add(recWaterDisc);
-
-  const recSlagFlakes = [];
-  for (let i = 0; i < 10; i++) {
-    const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), recAshMat);
-    recWashGrp.add(fl); recSlagFlakes.push(fl);
-  }
-  const recGoldGrains = [];
-  for (let i = 0; i < 9; i++) {
-    const gg = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), goldPolishMat);
-    const a = (i / 9) * Math.PI * 2;
-    gg.position.set(Math.cos(a) * (i === 0 ? 0 : 0.24), 0.14, Math.sin(a) * (i === 0 ? 0 : 0.24));
-    recWashGrp.add(gg); recGoldGrains.push(gg);
-  }
-
-  // 3D 冲洗搅棒（wash 模式工具）
-  const washWand = new THREE.Group();
-  const wwShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 2.6, 12), chromeMat);
-  wwShaft.position.set(0.55, 1.45, 0); wwShaft.rotation.z = -0.38; washWand.add(wwShaft);
-  const wwTip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.4 }));
-  wwTip.position.set(0, 0.12, 0); washWand.add(wwTip);
-  washWand.visible = false; scene.add(washWand);
-
   // 3D 熔炼浮渣（refine 模式 crucible 顶部黑渣）+ 迷你金锭模槽 & 成品 999 金条
   const recDrossGrp = new THREE.Group();
   const recDrossPieces = [];
@@ -770,23 +716,6 @@ export function createScene3D(THREE, container, craft, CFG) {
     bm.scale.set(0.95, 0.80, 0.90); bm.visible = false; recIngotGrp.add(bm); recBeanPool.push(bm);
   }
   scene.add(recIngotGrp);
-
-  // 电子秤上的碎料堆 + 3D 金币弹出组（sell 模式）
-  const recScalePile = new THREE.Mesh(makePileGeo(0.95, 0.55, 7, 24, 555), scrapMat);
-  recScalePile.position.set(0, 0.84, 0);
-  recScalePile.visible = false;
-  // 稍后挂载到 scaleGrp 上
-
-  const recCoinsGrp = new THREE.Group();
-  const recCoins = [];
-  for (let i = 0; i < 6; i++) {
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.08, 20), goldPolishMat);
-    coin.rotation.x = Math.PI / 2;
-    recCoinsGrp.add(coin); recCoins.push(coin);
-  }
-  recCoinsGrp.position.set(0, GROUND + 1.0, 0);
-  recCoinsGrp.visible = false;
-  scene.add(recCoinsGrp);
 
   // ---- 特效粒子池：金粉 + 拉长火花 + 冲击波环 ----
   const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1155,7 +1084,6 @@ export function createScene3D(THREE, container, craft, CFG) {
   }
   drawScale(0);
   const scaleDisplay = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.85), new THREE.MeshBasicMaterial({ map: scaleTex })); scaleDisplay.rotation.x = -Math.PI / 2; scaleDisplay.position.set(-1.5, 0.70, 1.5); scaleGrp.add(scaleDisplay);
-  scaleGrp.add(recScalePile);
   scaleGrp.position.set(0, GROUND, 0); scaleGrp.visible = false; scene.add(scaleGrp);
 
   // ---- 精密工具：微火枪 + 平衡锤 + 电动旋转抛光笔 ----
@@ -1467,9 +1395,7 @@ export function createScene3D(THREE, container, craft, CFG) {
     if (modeArg === 'recovery') {
       let py = GROUND + 0.28;
       if (recStage === 'collect' || recStage === 'empty' || recStage === 'insufficient') py = GROUND + 0.25;
-      else if (recMethod === 'wash') py = GROUND + 0.75;
-      else if (recMethod === 'refine') py = GROUND + 1.45;
-      else if (recMethod === 'sell') py = GROUND + 0.85;
+      else py = GROUND + 1.45;
       pickPlane.constant = -py;
       if (!ray.ray.intersectPlane(pickPlane, hit)) return null;
       let trayIdx = -1;
@@ -2035,20 +1961,10 @@ export function createScene3D(THREE, container, craft, CFG) {
       if (!inBend && craftRef) craftRef._weldShown = false;
       weldLight.intensity = weldFlash * 60;
 
-      scaleGrp.visible = inWeigh || (inRec && rec && rec.method === 'sell' && (rec.stage === 'smelt' || rec.stage === 'recover'));
+      scaleGrp.visible = inWeigh;
       if (inWeigh && craftRef) {
         const wv = craftRef.weighValue || 0;
         if (Math.abs(wv - scaleShown) > 0.005) { scaleShown = wv; drawScale(wv); }
-        recScalePile.visible = false;
-      } else if (scaleGrp.visible && rec) {
-        const totG = ((rec.scrap && rec.scrap.edge) || 0) + ((rec.scrap && rec.scrap.dust) || 0) + ((rec.scrap && rec.scrap.ash) || 0);
-        const wv = rec.stage === 'recover' ? totG : totG * (rec.progress || 0);
-        if (Math.abs(wv - scaleShown) > 0.005) { scaleShown = wv; drawScale(wv); }
-        recScalePile.visible = rec.stage === 'smelt';
-        recScalePile.scale.setScalar(Math.max(0.35, Math.min(1.15, Math.sqrt(Math.max(0.1, totG) / 1.5))));
-        scalePlate.position.y = (rec.stage === 'smelt' && pointer && pointer.down) ? 0.71 : 0.76;
-      } else {
-        recScalePile.visible = false;
       }
 
       // ---- 3D 回收工作台各工位显隐与动画 ----
@@ -2075,32 +1991,6 @@ export function createScene3D(THREE, container, craft, CFG) {
         const avgCol = ((col.edge || 0) + (col.dust || 0) + (col.ash || 0)) / 3;
         rcbPile.visible = avgCol > 0.04;
         if (rcbPile.visible) rcbPile.scale.setScalar(0.25 + 0.85 * avgCol);
-      }
-
-      recWashGrp.visible = inRec && rec && (rec.stage === 'smelt' || rec.stage === 'recover') && rec.method === 'wash';
-      if (recWashGrp.visible && rec) {
-        const wp = rec.stage === 'recover' ? 1 : (rec.progress || 0);
-        recWaterDisc.rotation.y = rec.swirl || 0;
-        recWaterDisc.position.y = 0.72 + Math.sin(time * 4) * 0.015;
-        recWaterDisc.visible = rec.stage !== 'recover';
-        for (let i = 0; i < recSlagFlakes.length; i++) {
-          const fl = recSlagFlakes[i];
-          fl.visible = rec.stage !== 'recover' && wp < 0.88;
-          if (fl.visible) {
-            const a = (i / recSlagFlakes.length) * Math.PI * 2 + (rec.swirl || 0) * 0.85;
-            const rad = 0.35 + wp * 1.55 + Math.sin(i * 2.1) * 0.15;
-            fl.position.set(Math.cos(a) * rad, 0.70 - wp * 0.15, Math.sin(a) * rad);
-            fl.scale.setScalar(Math.max(0.1, 1 - wp * 1.1));
-          }
-        }
-        for (let i = 0; i < recGoldGrains.length; i++) {
-          const gg = recGoldGrains[i];
-          const spread = (1 - wp * 0.78);
-          const a = (i / recGoldGrains.length) * Math.PI * 2 + (rec.swirl || 0) * 0.25;
-          const r = i === 0 ? 0 : (0.28 + 0.65 * spread);
-          gg.position.set(Math.cos(a) * r, 0.14, Math.sin(a) * r);
-          gg.scale.setScalar(0.55 + wp * 0.85);
-        }
       }
 
       recMoldGrp.visible = recRefineSmelt;
@@ -2131,15 +2021,6 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
       }
 
-      recCoinsGrp.visible = inRec && rec && rec.method === 'sell' && rec.stage === 'recover';
-      if (recCoinsGrp.visible) {
-        for (let i = 0; i < recCoins.length; i++) {
-          const a = (i / recCoins.length) * Math.PI * 2 + time * 1.6;
-          recCoins[i].position.set(Math.cos(a) * 0.72, 0.22 + Math.abs(Math.sin(time * 3 + i)) * 0.35, Math.sin(a) * 0.72);
-          recCoins[i].rotation.z = time * 2.5 + i;
-        }
-      }
-
       prevMode = md; prevStage = stage;
 
       if (pointer && pointer.u != null) {
@@ -2157,14 +2038,6 @@ export function createScene3D(THREE, container, craft, CFG) {
         sweepBrush.rotation.z = sweep;
         if (pointer && pointer.down && Math.random() < 0.35) {
           spawnSparks(toolPos.x, toolPos.y + 0.05, toolPos.z, 2, 0.65);
-        }
-      }
-
-      washWand.visible = inRec && rec && rec.stage === 'smelt' && rec.method === 'wash' && hasPtr;
-      if (washWand.visible) {
-        washWand.position.set(toolPos.x, toolPos.y + 0.02, toolPos.z);
-        if (pointer && pointer.down && Math.random() < 0.25) {
-          spawnWave(toolPos.x, GROUND + 0.76, toolPos.z, 0.9, 0x7dd3fc);
         }
       }
 

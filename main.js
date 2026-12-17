@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261217p';
-import { Craft } from './craft.js?v=20261217p';
-import { Sfx } from './audio.js?v=20261217p';
-import { createScene2D } from './fallback2d.js?v=20261217p';
+import { CFG } from './config.js?v=20261217q';
+import { Craft } from './craft.js?v=20261217q';
+import { Sfx } from './audio.js?v=20261217q';
+import { createScene2D } from './fallback2d.js?v=20261217q';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -10,6 +10,7 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
 const round1 = (x) => Math.round(x * 10) / 10;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const makeUid = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 const STAGE_NAME = { melt: '熔金', hammer: '锻打', bend: '塑形', engrave: '精雕', polish: '抛光', weigh: '成品复称' };
 const HANDS_STAGES = ['melt', 'hammer', 'bend', 'engrave', 'polish'];
 
@@ -18,7 +19,7 @@ const SAVE_KEY = 'aurum_save_v2';
 const LEGACY_KEYS = ['jjxp_save_v4', 'jjxp_save_v3', 'jjxp_save_v2', 'jjxp_save_v1'];
 
 function freshLedger() {
-  return { orderRev: 0, tradeRev: 0, scrapRev: 0, goalRev: 0, matCost: 0, penaltyOut: 0, depositIn: 0, depositOut: 0, loanOut: 0, ordersDone: 0, ordersFailed: 0 };
+  return { orderRev: 0, tradeRev: 0, scrapRev: 0, goalRev: 0, matCost: 0, penaltyOut: 0, depositIn: 0, depositOut: 0, loanOut: 0, loanIn: 0, ordersDone: 0, ordersFailed: 0 };
 }
 function freshScrap() { return { edge: 0.45, dust: 0.25, ash: 0.10 }; }
 function randCat() { return rnd(Object.keys(CFG.categories)); }
@@ -292,6 +293,8 @@ function makeTradeCustomer(idx, ttype) {
   } else if (ttype === 'buyBar') {
     const bar = S.bars[0];
     if (!bar) return null;
+    if (!bar.uid) bar.uid = makeUid('bar');
+    c.barUid = bar.uid;
     c.barGrams = bar.grams;
     c.barKind = bar.kind || (bar.grams <= 1 ? 'bean' : 'bar');
     c.price = Math.round(bar.grams * S.goldPrice * e.barSellMult);
@@ -301,9 +304,11 @@ function makeTradeCustomer(idx, ttype) {
   } else if (ttype === 'buyJewel') {
     const idxJ = S.showcase.findIndex((j) => j.price <= 12000);
     if (idxJ < 0) return null;
-    c.jewelIdx = idxJ;
-    c.jewel = { ...S.showcase[idxJ] };
-    c.price = S.showcase[idxJ].price;
+    const j = S.showcase[idxJ];
+    if (!j.uid) j.uid = makeUid('jwl');
+    c.jewelUid = j.uid;
+    c.jewel = { ...j };
+    c.price = j.price;
   } else if (ttype === 'sellJewel') {
     const cat = catOf(randCat());
     const grams = rnd(cat.weights || [6, 8, 10]);
@@ -369,7 +374,6 @@ function ensureCustomers() {
     const tc = tryTrade(1, 'used'); if (tc) arr.push(tc);
     S.customersDay = S.day; S.customers = arr; save(); return arr.map(hydrateCustomer);
   }
-  const loopStart = S.day === 1;
   for (let i = 0; i < totalCount; i++) {
     // 精品店特权：每天首位必为加工单；其余日期/位置按权重随机（不再固定首位加工）
     if (i === 0 && S.boutiqueUnlocked && allowJobFor()) {
@@ -408,7 +412,6 @@ function negotiateCustomer(cid) {
   if (!c || c.kind === 'trade' || c.hagglesLeft <= 0) return;
   const tpl = CFG.customers.find((t) => t.id === c.archetype) || CFG.customers[0];
   const em = tpl.emotions || {};
-  const idx = 3 - c.hagglesLeft;
   const chance = haggledChance(c.hagglesLeft);
   c.hagglesLeft -= 1;
   if (Math.random() < chance) {
@@ -477,15 +480,16 @@ function tradeUsed(cid, lowball) {
     toast(`压价太狠，${c.name} 扭头就走`);
     return;
   }
-  const unit = lowball ? c.lowPrice : c.unitPrice;
-  const actual = c.fake ? unit * 0.5 : unit;
-  const total = Math.round(c.grams * actual);
+  const unit = (lowball ? c.lowPrice : c.unitPrice) * (c.fake && c.checked ? 0.5 : 1);
+  // 未验金的掺假金：按标称克重全价付款，但只得到一半真金克重；验金确认后才按 5 折价收购
+  const total = Math.round(c.grams * unit);
   if (S.cash < total) { toast(`现金不足，收购需 ${fmt(total)} 币`); return; }
   const realG = c.fake ? round2(c.grams * 0.5) : c.grams;
   S.cash -= total;
   bookBuyQty(realG, total);
   S.dailyLedger.matCost += total;
-  finishTrade(cid, `收入旧金 ${fmt(realG, 2)}g（${fmt(total)} 币）${c.fake ? '，掺假部分只按半价折算了克重' : ''}`, !c.fake);
+  const fakeMsg = c.fake ? (c.checked ? `，按 5 折价收购，实际真金 ${fmt(realG, 2)}g` : `，未验金没发现掺铜，只得到 ${fmt(realG, 2)}g 真金`) : '';
+  finishTrade(cid, `收入旧金 ${fmt(realG, 2)}g（${fmt(total)} 币）${fakeMsg}`, !c.fake);
 }
 
 function assayCustomer(cid) {
@@ -509,11 +513,14 @@ function rejectTrade(cid) {
 
 function tradeBuyBar(cid) {
   const c = S.customers.find((x) => x.cid === cid);
-  if (!c || !S.bars.length) return;
-  S.bars.shift();
+  if (!c) return;
+  const bi = c.barUid ? S.bars.findIndex((b) => b.uid === c.barUid) : (S.bars.length ? 0 : -1);
+  if (bi < 0) { toast(`${c.barKind === 'bean' ? '金豆' : '金条'}已经不在展柜里了，换一件给顾客看看`); return; }
+  const sold = S.bars[bi];
+  S.bars.splice(bi, 1);
   S.cash += c.price;
   S.dailyLedger.tradeRev += c.price;
-  finishTrade(cid, `卖出${c.barKind === 'bean' ? '金豆' : '金条'} ${fmt(c.barGrams, 0)}g，入账 +${fmt(c.price)} 币`, true);
+  finishTrade(cid, `卖出${c.barKind === 'bean' ? '金豆' : '金条'} ${fmt(sold.grams, 0)}g，入账 +${fmt(c.price)} 币`, true);
 }
 
 function tradeSellBar(cid) {
@@ -522,7 +529,7 @@ function tradeSellBar(cid) {
   if (S.bars.length >= CFG.economy.barSlots) { toast('金条展柜已满，放不下了'); return; }
   if (S.cash < c.price) { toast(`现金不足，收购需 ${fmt(c.price)} 币`); return; }
   S.cash -= c.price;
-  S.bars.push({ grams: c.grams, cost: c.price, day: S.day });
+  S.bars.push({ uid: makeUid('bar'), grams: c.grams, cost: c.price, day: S.day });
   S.dailyLedger.matCost += c.price;
   checkBoutique();
   finishTrade(cid, `收购金条 ${fmt(c.grams)}g（−${fmt(c.price)} 币），已放入金条展柜`, true);
@@ -530,9 +537,14 @@ function tradeSellBar(cid) {
 
 function tradeBuyJewel(cid) {
   const c = S.customers.find((x) => x.cid === cid);
-  if (!c || c.jewelIdx == null || !S.showcase[c.jewelIdx]) return;
-  const j = S.showcase[c.jewelIdx];
-  S.showcase.splice(c.jewelIdx, 1);
+  if (!c) return;
+  const rp = rec.plan || [];
+  // 兼容旧存档/旧顾客（无 uid 时按原名称和上柜日期匹配）
+  const ji = c.jewelUid ? S.showcase.findIndex((j) => j.uid === c.jewelUid)
+    : S.showcase.findIndex((j) => c.jewel && j.name === c.jewel.name && j.day === c.jewel.day);
+  if (ji < 0) { toast('顾客看中的那件首饰已经不在展柜里了'); return; }
+  const j = S.showcase[ji];
+  S.showcase.splice(ji, 1);
   S.cash += j.price;
   S.dailyLedger.tradeRev += j.price;
   finishTrade(cid, `卖出【${j.name}】，入账 +${fmt(j.price)} 币`, true);
@@ -544,12 +556,13 @@ function tradeSellJewel(cid) {
   if (S.showcase.length >= CFG.economy.showcaseSlots) { toast('首饰展柜已满，放不下了'); return; }
   if (S.cash < c.buyPrice) { toast(`现金不足，收购需 ${fmt(c.buyPrice)} 币`); return; }
   const cat = catOf(c.category);
+  const workName = genWorkName(cat.id);
   S.cash -= c.buyPrice;
-  S.showcase.push({ name: genWorkName(cat.id), cat: cat.id, catName: cat.name, grams: c.grams, val: c.val, price: c.sellPrice, day: S.day });
+  S.showcase.push({ uid: makeUid('jwl'), name: workName, cat: cat.id, catName: cat.name, grams: c.grams, val: c.val, price: c.sellPrice, day: S.day });
   if (!S.collectedCats.includes(cat.id)) S.collectedCats.push(cat.id);
   S.dailyLedger.matCost += c.buyPrice;
   checkBoutique();
-  finishTrade(cid, `收购二手${cat.name}【${genWorkName(cat.id)}】（−${fmt(c.buyPrice)} 币），已上首饰展柜`, true);
+  finishTrade(cid, `收购二手${cat.name}【${workName}】（−${fmt(c.buyPrice)} 币），已上首饰展柜`, true);
 }
 
 function checkBoutique() {
@@ -714,8 +727,7 @@ function sellShowcase(idx) {
 }
 
 // ================= 磨损废料回收（1g 金豆 · 5g/10g 金条提纯） =================
-function calcScrapEstimates(sc, method) {
-  const bins = CFG.scrap.bins;
+function calcScrapEstimates(sc) {
   const tot = round3((sc.edge || 0) + (sc.dust || 0) + (sc.ash || 0));
   // 废料克重决定熔炼产出：满 10g 铸 10g 金条，满 5g 铸 5g 金条，余下满 1g 熔 1g 金豆
   const plan = [];
@@ -724,18 +736,9 @@ function calcScrapEstimates(sc, method) {
   if (rem >= 5 - 1e-6) { plan.push(5); rem = round3(rem - 5); }
   const beanN = Math.floor(rem + 1e-6);
   for (let i = 0; i < beanN; i++) plan.push(1);
-  const canRefine = method === 'refine' && plan.length > 0;
+  const canRefine = plan.length > 0;
   const fee = canRefine ? Math.round(CFG.scrap.refineFeeBase + tot * CFG.scrap.refineFeePerGram) : 0;
-  let pureG = 0, quickCash = 0;
-  for (const b of bins) {
-    const g = sc[b.id] || 0;
-    pureG += g * (method === 'refine' ? b.refineRate : b.washRate);
-    quickCash += g * b.washRate * CFG.scrap.quickSellFactor * S.goldPrice;
-  }
-  pureG = round3(pureG);
-  const slotPlan = [] // 仅用于预览；实际按展柜空位截断
-  const bars = plan.length;
-  return { tot, fee, canRefine, pureG, plan, bars, quickCash: Math.round(quickCash) };
+  return { tot, fee, canRefine, plan };
 }
 
 function recPlanText(plan) {
@@ -750,7 +753,7 @@ function recPlanText(plan) {
 
 function enterRecovery() {
   const sc = S.scrap || { edge: 0, dust: 0, ash: 0 };
-  const estRef = calcScrapEstimates(sc, 'refine');
+  const estRef = calcScrapEstimates(sc);
   // 废料必须先攒够 5g 才能进入提纯；不足 5g 只能留在回收仓继续累计，不能称重换钱
   const enough = estRef.tot >= CFG.scrap.refineMinGram;
   rec = {
@@ -762,21 +765,11 @@ function enterRecovery() {
   shopDrawer = null; mode = 'recovery'; sfx.click(); render();
 }
 
-function switchRecMethod(m) {
-  if (mode !== 'recovery' || rec.animPhase === 'pour' || rec.stage === 'recover') return;
-  const est = calcScrapEstimates(S.scrap || {}, m);
-  if (m === 'refine' && !est.canRefine) { toast(`废料累计满 ${CFG.scrap.refineMinGram}g 才能熔炼铸条（当前 ${fmt(est.tot, 2)}g）`); return; }
-  if (m === 'refine' && S.cash < est.fee) { toast(`现金不足以支付熔炼辅料费（需 ${fmt(est.fee)} 币）`); return; }
-  rec.method = m; rec.fee = est.fee;
-  if (rec.stage === 'smelt') { rec.progress = 0; rec.temp = 25; }
-  sfx.click(); render();
-}
-
 function commitRecovery() {
   if (rec.committed) return;
   rec.method = 'refine';
   const sc = S.scrap || { edge: 0, dust: 0, ash: 0 };
-  const est = calcScrapEstimates(sc, 'refine');
+  const est = calcScrapEstimates(sc);
   // 废料克重决定产出：满 10g 铸 10g 金条、满 5g 铸 5g 金条、余下满 1g 熔 1g 金豆；展柜满额自动折现，余料留仓
   const fee = est.fee;
   if (!est.canRefine) { toast(`废料满 ${CFG.scrap.refineMinGram}g 才能熔炼提纯`); return; }
@@ -795,7 +788,7 @@ function commitRecovery() {
       const g = S.scrap[b.id] || 0;
       S.scrap[b.id] = round3(g * (1 - frac));
     }
-    for (const g of slotPlan) S.bars.push({ grams: g, kind: g === 1 ? 'bean' : 'bar', cost: Math.round(g * S.goldPrice * CFG.economy.scrapDeductMult), day: S.day });
+    for (const g of slotPlan) S.bars.push({ uid: makeUid('bar'), grams: g, kind: g === 1 ? 'bean' : 'bar', cost: Math.round(g * S.goldPrice * CFG.economy.scrapDeductMult), day: S.day });
     for (const g of overPlan) extraCash += Math.round(g * S.goldPrice * CFG.economy.sellBack);
     if (extraCash > 0) { S.cash += extraCash; S.dailyLedger.scrapRev += extraCash; }
   }
@@ -1011,7 +1004,7 @@ function takeLoan(amount, fromPrompt = false) {
   if (S.bankrupt) return false;
   S.cash += amount;
   S.loan = { principal: amount, borrowDay: S.day };
-  S.dailyLedger.depositIn += 0;
+  S.dailyLedger.loanIn = (S.dailyLedger.loanIn || 0) + amount;
   sfx.chime(true); save();
   toast(`高利贷商人递来 ${fmt(amount)} 币：「${CFG.loan.days} 天内还清本息，别忘了。」`);
   if (fromPrompt) { S.pendingLoanPrompt = false; finalizeDay(pendingRent); }
@@ -1021,6 +1014,11 @@ function takeLoan(amount, fromPrompt = false) {
 function repayLoan() {
   if (!S.loan) return;
   const due = loanDue();
+  const totalAvail = Math.round(S.cash + liquidAssets());
+  if (S.cash < due && totalAvail < due) {
+    toast(`现金与可变现资产合计仅 ${fmt(totalAvail)} 币，不足以结清 ${fmt(due)} 币，未变卖任何资产`);
+    return;
+  }
   let liqLog = '';
   if (S.cash < due) {
     const res = raiseCashFromAssets(due - S.cash);
@@ -1053,6 +1051,7 @@ function pickNextEvent() {
 
 function nextDay() {
   if (S.bankrupt) return;
+  if (S.active) { toast('还有进行中的订单未完成，请先点击「继续制作」交付，再打烊日结'); return; }
   let rent = 0;
   if (!S.pendingLoanPrompt) {
     rent = dailyRent();
@@ -1519,7 +1518,7 @@ function toolsHTML() {
 
 function recoveryHTML() {
   const sc = S.scrap || { edge: 0, dust: 0, ash: 0 };
-  const estRef = calcScrapEstimates(sc, 'refine');
+  const estRef = calcScrapEstimates(sc);
   const mLabel = '高频熔炼提纯';
   const step1Done = rec.stage === 'smelt' || rec.stage === 'recover';
   const step2Done = rec.stage === 'recover';
@@ -1834,7 +1833,7 @@ function updateRecoveryHud(now) {
   lastHudT = now;
   const dock = $('workDock');
   const sc = S.scrap || { edge: 0, dust: 0, ash: 0 };
-  const est = calcScrapEstimates(sc, rec.method);
+  const est = calcScrapEstimates(sc);
   let title = '', tip = '', prog = 0, vals = '', gaugeHtml = '', dockHtml = '';
   if (rec.stage === 'insufficient') {
     title = '3D 回收工作台 · 废料不足 1g，暂不能提纯';
@@ -2073,7 +2072,7 @@ function bind() {
     if (act === 'drawer') { const tab = btn.dataset.tab; shopDrawer = (shopDrawer === tab && !btn.classList.contains('drawerTabs')) ? null : tab; if (e.target.closest('.drawerTabs')) shopDrawer = tab; sfx.click(); render(); }
     else if (act === 'closeDrawer') { if (btn.classList.contains('drawerMask') && e.target !== btn) return; shopDrawer = null; sfx.click(); render(); }
     else if (act === 'enterRecovery') enterRecovery();
-    else if (act === 'recMethod') switchRecMethod(btn.dataset.mode);
+    else if (act === 'recMethod') { /* 旧版回收方式切换已移除，固定为熔炼提纯 */ }
     else if (act === 'recAutoCollect') { if (mode === 'recovery' && rec.stage === 'collect') { rec.collected = { edge: 1, dust: 1, ash: 1 }; rec.stage = 'smelt'; rec.progress = 0; rec.temp = 25; sfx.chime(true); render(); } }
     else if (act === 'recSmeltAuto') { if (mode === 'recovery' && rec.stage === 'smelt' && rec.method === 'refine') { rec.progress = 1; rec.temp = 1075; rec.animPhase = 'pour'; rec.animT = 0; sfx.click(); render(); } }
         else if (act === 'finishRecovery') finishRecoveryToShop();
@@ -2130,7 +2129,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261217p');
+      const mod = await import('./scene3d.js?v=20261217q');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }
