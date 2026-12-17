@@ -1,4 +1,4 @@
-// 加工数据层：厚度图 h / 粗糙度图 rough / 温度图 temp 与模拟规则
+﻿// 加工数据层：厚度图 h / 粗糙度图 rough / 温度图 temp 与模拟规则
 // 3D 场景与 2D 备用模式共用同一份数据与判定，保证两种模式评分口径一致。
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -10,8 +10,6 @@ export class Craft {
     this.N = this.NX * this.NZ;
     this._tmp = new Float32Array(this.N);
     this.version = 0;
-    this.upgrades = Object.assign({ studio: 0, furnace: 0, hammer: 0, engraver: 0, polisher: 0, recovery: 0, vault: 0 }, opts.upgrades || {});
-    this.staff = Object.assign({ apprentice: false, polisher: false, manager: false }, opts.staff || {});
     this.jobType = opts.jobType || 'bespoke';
     this.category = opts.category || (opts.spec && opts.spec.category) || 'bangle';
     this.spec = Object.assign({ finish: 'mirror', pattern: 'none', category: this.category, targetReduce: cfg.hammer.TARGET_REDUCE, widthScale: 1.0, label: '镜面极简素圈' }, opts.spec || {});
@@ -54,22 +52,12 @@ export class Craft {
     this.strikeCount = 0;
     // 熔金子阶段：heat → cast → done
     this.meltPhase = 'heat';
-    this.moldTemp = m.MOLD_START;
-    this.splash = 0;
-    this.splashPenalty = 0;
     this._meltSnap = null;
     // 锻打：加工硬化（0 软 ~ 1 硬）与退火发光
     this.hardness = 0;
     this.annealGlow = 0;
     // 抛光
-    this.waveCount = 0;
-    this.burnishPhase = false;
-    this.surfacePhase = 'wheel';
-    this.phaseCov = new Float32Array(this.N);
-    this._polishSpeed = 0;
-    this._lastPU = null;
-    this._lastPV = null;
-    this._waveCd = 0;
+    this._burnCd = 0;
     // 卷圆
     this.bendProgress = 0;
     this.bendDone = false;
@@ -150,6 +138,23 @@ export class Craft {
     }
   }
 
+  _applyRepairDamage() {
+    // 整形焊修单：局部磕扁凹凸 + 未焊合，需要锻打整形 → 卷圆焊合 → 抛光
+    const targetH = 1 - (this.spec.targetReduce || this.cfg.hammer.TARGET_REDUCE);
+    for (let i = 0; i < this.NX; i++) {
+      const u = i / (this.NX - 1);
+      const bulge = 0.13 * Math.exp(-Math.pow((u - 0.5) / 0.28, 2)) + 0.06 * Math.sin(u * Math.PI * 3);
+      for (let j = 0; j < this.NZ; j++) {
+        const k = i * this.NZ + j;
+        this.h[k] = clamp(targetH + 0.09 + bulge, 0.65, 1.08);
+        this.rough[k] = this.cfg.polish.R0;
+      }
+    }
+    this.bendProgress = 0.72;
+    this.bendDone = false;
+    this._weldShown = false;
+  }
+
   applyJobPreset() {
     if (this.jobType === 'refurb') {
       // 翻新单：已成型的旧暗哑手镯（轻微划痕高粗糙度），直接进入抛光焕新
@@ -169,21 +174,9 @@ export class Craft {
       }
       this.stage = 'polish';
     } else if (this.jobType === 'repair') {
-      // 整形焊修单：局部磕扁凹凸 + 未焊合，需要锻打整形 → 卷圆焊合 → 抛光
       this.meltPhase = 'done';
       this._meltSnap = { coverage: 1, even: 1, score: 95, tMax: 940, tAvg: 940, overheat: 0, warn: 0, ready: true, complete: true };
-      const targetH = 1 - (this.spec.targetReduce || this.cfg.hammer.TARGET_REDUCE);
-      for (let i = 0; i < this.NX; i++) {
-        const u = i / (this.NX - 1);
-        const bulge = 0.13 * Math.exp(-Math.pow((u - 0.5) / 0.28, 2)) + 0.06 * Math.sin(u * Math.PI * 3);
-        for (let j = 0; j < this.NZ; j++) {
-          const k = i * this.NZ + j;
-          this.h[k] = clamp(targetH + 0.09 + bulge, 0.65, 1.08);
-          this.rough[k] = this.cfg.polish.R0;
-        }
-      }
-      this.bendProgress = 0.72;
-      this.bendDone = false;
+      this._applyRepairDamage();
       this.stage = 'hammer';
     } else if (this.jobType === 'engrave') {
       // 精雕铭刻单：素圈已成型抛亮，直接进入微雕纹饰工序
@@ -207,22 +200,28 @@ export class Craft {
   resetAfter(which) {
     if (which === 'melt') { this.resetAll(); return; }
     if (which === 'hammer') {
-      this.h.fill(1.0);
       this.mark.fill(0);
-      this._roughBase();
       this.heat.fill(0);
       this.burned.fill(0);
       this.burnCount = 0;
       this.burnWarn = 0;
+      this._burnCd = 0;
       this.meanH = 1;
       this.strikeCount = 0;
       this.hardness = 0;
       this.annealGlow = 0;
-      this.bendProgress = 0;
-      this.bendDone = false;
-      this._weldShown = false;
       this._lastU = null;
       this._lastV = null;
+      if (this.jobType === 'repair') {
+        // 焊修单返工：恢复预置的受损鼓包状态，而不是抹成平板
+        this._applyRepairDamage();
+      } else {
+        this.h.fill(1.0);
+        this._roughBase();
+        this.bendProgress = 0;
+        this.bendDone = false;
+        this._weldShown = false;
+      }
       this.version++;
       return;
     }
@@ -238,34 +237,20 @@ export class Craft {
     this.burned.fill(0);
     this.burnCount = 0;
     this.burnWarn = 0;
-    this.waveCount = 0;
-    this.burnishPhase = false;
-    this.surfacePhase = 'wheel';
-    this.phaseCov = new Float32Array(this.N);
-    this._polishSpeed = 0;
-    this._lastPU = null;
-    this._lastPV = null;
+    this._burnCd = 0;
     this.version++;
   }
 
   idx(i, j) { return i * this.NZ + j; }
 
   // ---------------- 熔金 ----------------
-  heatMold(dt) {
-    if (this.meltPhase !== 'heat') return;
-    const m = this.cfg.melt;
-    this.moldTemp = Math.min(1000, this.moldTemp + m.MOLD_HEAT * dt);
-  }
-
   cast() {
     if (this.meltPhase !== 'heat') return { ok: false };
-    const m = this.cfg.melt;
     if (!this.meltMetrics().ready) return { ok: false };
-    this.moldTemp = m.MOLD_READY;
     this.meltPhase = 'cast';
     this._meltSnap = this._calcMelt();
     this.version++;
-    return { ok: true, splash: 0, moldTemp: Math.round(this.moldTemp) };
+    return { ok: true };
   }
 
   coolMelt() {
@@ -282,14 +267,11 @@ export class Craft {
     if (this.meltPhase !== 'heat') return;
     const { NX, NZ } = this;
     const m = this.cfg.melt;
-    const furnLv = this.upgrades.furnace || 0;
-    const appBoost = this.staff.apprentice ? 1.20 : 1.0;
-    const heatK = (furnLv > 0 ? m.HEAT_K * 1.30 : m.HEAT_K) * appBoost;
-    const bandHi = furnLv > 0 ? m.T_BAND_HI + 45 : m.T_BAND_HI;
-    const tMax = furnLv > 0 ? m.T_MAX + 40 : m.T_MAX;
-    const overHold = m.OVERHEAT_HOLD + (furnLv > 0 ? 1.0 : 0);
+    const heatK = m.HEAT_K;
+    const bandHi = m.T_BAND_HI;
+    const tMax = m.T_MAX;
+    const overHold = m.OVERHEAT_HOLD;
 
-    if (active && u != null) this.moldTemp = Math.min(1000, this.moldTemp + m.MOLD_AMBIENT * dt);
     if (this._lastU == null) { this._lastU = u; this._lastV = v; }
     if (active && u != null) {
       const ci = clamp(u, 0, 1) * (NX - 1);
@@ -382,9 +364,6 @@ export class Craft {
       return {
         ...this._meltSnap,
         phase: this.meltPhase,
-        moldTemp: this.moldTemp,
-        moldReady: this.moldTemp >= this.cfg.melt.MOLD_READY,
-        splash: this.splash,
         ready: this._meltSnap.coverage >= 0.9
       };
     }
@@ -405,12 +384,11 @@ export class Craft {
     const mean = cov;
     const sd = Math.sqrt(Math.max(0, sum2 / N - mean * mean));
     const even = cov > 0.02 ? 1 - clamp(sd / (mean + 0.02) / 0.55, 0, 1) : 0;
-    const score = clamp(100 * (0.72 * cov + 0.28 * even) - 15 * this.overheatMelt - this.splashPenalty, 0, 100);
+    const score = clamp(100 * (0.72 * cov + 0.28 * even) - 15 * this.overheatMelt, 0, 100);
     return {
       coverage: cov, even, score, tMax, tAvg: tSum / N, overheat: this.overheatMelt,
       warn: this.overheatWarn,
-      ready: cov >= 0.9, complete: cov >= 0.985, phase: this.meltPhase, moldTemp: this.moldTemp,
-      moldReady: this.moldTemp >= m.MOLD_READY, splash: this.splash
+      ready: cov >= 0.9, complete: cov >= 0.985, phase: this.meltPhase
     };
   }
 
@@ -418,16 +396,14 @@ export class Craft {
   hammerStrike(u, v) {
     const { NX, NZ } = this;
     const hm = this.cfg.hammer;
-    const hamLv = this.upgrades.hammer || 0;
-    const R = hamLv === 2 ? hm.RADIUS * 0.85 : hamLv === 1 ? hm.RADIUS * 0.92 : hm.RADIUS;
-    const hardStep = hamLv === 2 ? hm.HARD_STEP * 0.65 : hamLv === 1 ? hm.HARD_STEP * 0.85 : hm.HARD_STEP;
+    const R = hm.RADIUS;
+    const hardStep = hm.HARD_STEP;
     const ci = clamp(u, 0, 1) * (NX - 1);
     const cj = clamp(v, 0, 1) * (NZ - 1);
     const i0 = Math.max(0, Math.floor(ci - 2 * R)), i1 = Math.min(NX - 1, Math.ceil(ci + 2 * R));
     const j0 = Math.max(0, Math.floor(cj - 2 * R)), j1 = Math.min(NZ - 1, Math.ceil(cj + 2 * R));
     const hardFac = 1 - hm.HARD_SLOW * clamp((this.hardness - hm.HARD_LO) / (1 - hm.HARD_LO), 0, 1);
-    const appBoost = this.staff.apprentice ? 1.15 : 1.0;
-    const effDepth = hm.DEPTH * hardFac * appBoost;
+    const effDepth = hm.DEPTH * hardFac;
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const dj = (j - cj) * 0.62;
@@ -464,8 +440,7 @@ export class Craft {
   hammerMetrics() {
     const { NX, NZ, N } = this;
     const hm = this.cfg.hammer;
-    const hamLv = this.upgrades.hammer || 0;
-    const unifTol = hm.UNIF_TOL * (hamLv === 2 ? 1.28 : hamLv === 1 ? 1.12 : 1.0);
+    const unifTol = hm.UNIF_TOL;
     const targetRed = this.spec.targetReduce || hm.TARGET_REDUCE;
 
     let sum = 0;
@@ -517,15 +492,10 @@ export class Craft {
   polish(dt, u, v, active) {
     const { NX, NZ, N } = this;
     const p = this.cfg.polish;
-    const polLv = this.upgrades.polisher || 0;
-    const staffPol = this.staff.polisher ? 1.35 : 1.0;
-    const rate = (polLv > 0 ? p.RATE * 1.45 : p.RATE) * (this.staff.polisher ? 1.15 : 1.0);
-    const heatCool = (polLv > 0 ? p.HEAT_COOL * 1.40 : p.HEAT_COOL) * staffPol;
+    const rate = p.RATE;
+    const heatCool = p.HEAT_COOL;
     const rMin = this.spec.finish === 'satin' ? 0.18 : p.R_MIN;
 
-    this.surfacePhase = 'wheel';
-    this.burnishPhase = false;
-    if (!this.phaseCov) this.phaseCov = new Float32Array(N);
     if (active && u != null) {
       const ci = clamp(u, 0, 1) * (NX - 1);
       const cj = clamp(v, 0, 1) * (NZ - 1);
@@ -539,21 +509,27 @@ export class Craft {
             const w = Math.exp(-0.5 * d2);
             const k = this.idx(i, j);
             this.rough[k] = Math.max(rMin, this.rough[k] - rate * dt * w);
-            this.phaseCov[k] = Math.min(1, this.phaseCov[k] + dt * w * 3.0);
-            this.heat[k] = Math.min(8, this.heat[k] + dt * w * (polLv > 0 ? 0.85 : 1.0));
+            this.heat[k] = Math.min(8, this.heat[k] + dt * w * 1.0);
           }
         }
       }
     }
+    // 烧糊按“次”计：同一瞬间越限的一批金格合并为一次烧糊事件，再设 0.5s 冷却防连续刷事件
     let maxHeat = 0;
+    let newlyBurned = false;
     for (let k = 0; k < N; k++) {
       if (this.heat[k] > 0) this.heat[k] = Math.max(0, this.heat[k] - dt * heatCool);
       if (this.heat[k] > maxHeat) maxHeat = this.heat[k];
       if (this.heat[k] > p.HEAT_LIMIT && !this.burned[k]) {
         this.burned[k] = 1;
-        this.burnCount++;
         this.rough[k] = Math.min(p.R0, this.rough[k] + p.BURN_ADD);
+        newlyBurned = true;
       }
+    }
+    this._burnCd = Math.max(0, (this._burnCd || 0) - dt);
+    if (newlyBurned && this._burnCd <= 0) {
+      this.burnCount++;
+      this._burnCd = 0.5;
     }
     this.burnWarn = clamp((maxHeat - p.HEAT_LIMIT * 0.45) / (p.HEAT_LIMIT * 0.55), 0, 1);
     this.version++;
@@ -574,9 +550,9 @@ export class Craft {
     const score = clamp(100 * cov - penalty, 0, 100);
     return {
       coverage: cov, score, avgR, burnCount: this.burnCount, warn: this.burnWarn,
-      waveCount: 0, phase: this.spec.finish === 'satin' ? '丝绒柔光抛' : '布轮镜面抛',
-      surfacePhase: 'wheel', uiCov: cov,
-      ready: cov >= 0.88, complete: cov >= 0.985, burnish: false
+      phase: this.spec.finish === 'satin' ? '丝绒柔光抛' : '布轮镜面抛',
+      uiCov: cov,
+      ready: cov >= 0.88, complete: cov >= 0.985
     };
   }
 
@@ -585,8 +561,7 @@ export class Craft {
     if (!active || u == null || !this.hasEngrave()) return;
     const { NX, NZ } = this;
     const eg = this.cfg.engrave || { RADIUS: 7.4, RATE: 5.2 };
-    const lv = this.upgrades.engraver || 0;
-    const rate = eg.RATE * (lv > 0 ? 1.40 : 1.0);
+    const rate = eg.RATE;
     const R = eg.RADIUS;
     const ci = clamp(u, 0, 1) * (NX - 1);
     const cj = clamp(v, 0, 1) * (NZ - 1);
@@ -600,7 +575,7 @@ export class Craft {
           const k = this.idx(i, j);
           if (this.engraveMask[k] > 0.25) {
             this.engraveMap[k] = Math.min(1, this.engraveMap[k] + rate * dt * w);
-          } else if (lv === 0 && d2 < 0.65) {
+          } else if (d2 < 0.65) {
             this.engraveOver = Math.min(10, this.engraveOver + dt * 0.15);
           }
         }
@@ -713,4 +688,3 @@ export class Craft {
     return { edge: r2(edge), dust: r2(dust), ash: r2(ash) };
   }
 }
-
