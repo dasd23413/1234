@@ -78,6 +78,8 @@ export const CFG = {
     barGram: 5,               // 每根金条克重
     barSlots: 6,              // 金条展柜格数
     showcaseSlots: 6,         // 首饰展柜格数
+    boutiqueCatsReq: 5,       // 精品店解锁所需首饰品类数（与 CFG.categories 一致共 5 类）
+    showCraftMult: 1.25,      // 自制备货上架展柜零售倍数
     scrapDeductMult: 0.96,    // 废料按当日行情卖出价(96%)抵扣手工费
     hotCatTipRate: 0.10,      // 每日流行款小费
     fabTip: 80,               // 口碑发酵小费

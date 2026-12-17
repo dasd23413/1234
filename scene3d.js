@@ -36,16 +36,16 @@ export function createScene3D(THREE, container, craft, CFG) {
   scene.fog = new THREE.Fog(0xeae4da, 38, 92);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
 
-  // ---- 明亮精品店工作室环境贴图（确保亮色背景下 24K 金高光锐利饱满） ----
+  // ---- 明亮精品店工作室环境贴图（确保亮色背景下 24K 金高光锐利饱满、反光层次自然） ----
   function makeEnvTexture() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.35, '#e8eef5');
-    grad.addColorStop(0.50, '#2a3340');
-    grad.addColorStop(0.68, '#d4cab8');
-    grad.addColorStop(1, '#6f6556');
+    grad.addColorStop(0, '#fffdf9');
+    grad.addColorStop(0.28, '#eef3f9');
+    grad.addColorStop(0.49, '#333e4c');
+    grad.addColorStop(0.66, '#dfd3be');
+    grad.addColorStop(1, '#6c6050');
     g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
     const blob = (x, y, rx, ry, col) => {
       g.save(); g.translate(x, y); g.scale(1, ry / rx);
@@ -54,9 +54,10 @@ export function createScene3D(THREE, container, craft, CFG) {
       g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
       g.restore();
     };
-    blob(120, 42, 95, 36, 'rgba(255,255,255,1)');
-    blob(390, 55, 80, 30, 'rgba(235,246,255,0.95)');
-    blob(256, 128, 120, 40, 'rgba(255,205,130,0.45)');
+    blob(116, 40, 105, 38, 'rgba(255,255,255,1)');
+    blob(396, 52, 86, 32, 'rgba(235,246,255,0.96)');
+    blob(256, 122, 136, 42, 'rgba(255,212,138,0.58)');
+    blob(64, 152, 72, 22, 'rgba(255,232,185,0.42)');
     const tex = new THREE.CanvasTexture(c);
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -68,19 +69,20 @@ export function createScene3D(THREE, container, craft, CFG) {
   envSrcTex.dispose();
   pmrem0.dispose();
 
-  // 日光感三点布光
-  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc4b8a6, 0.92));
-  const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.75);
+  // 日光感三点布光 + 柔和轮廓光
+  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc8bba8, 0.96));
+  const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.82);
   keyLight.position.set(8, 16, 10);
   scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0xd8ecff, 0.65);
+  const fillLight = new THREE.DirectionalLight(0xdfeeff, 0.72);
   fillLight.position.set(-10, 9, -4);
   scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0xfff0d4, 0.55);
+  const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.62);
   rimLight.position.set(0, 8, -12);
   scene.add(rimLight);
 
-  // ---- 程序化纹理 ----
+  // ---- 程序化纹理（拉丝法线 / 地板砖 / 暖橡木 / 大理石台面 / 墙面护墙板） ----
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   function makeBrushedNormalTex() {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const cx = cv.getContext('2d');
@@ -95,26 +97,108 @@ export function createScene3D(THREE, container, craft, CFG) {
     const t = new THREE.CanvasTexture(cv);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 1);
     t.colorSpace = THREE.NoColorSpace;
-    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = maxAniso;
+    return t;
+  }
+  function makeFloorTileTex() {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#e5ddd0'; cx.fillRect(0, 0, 256, 256);
+    const cols = ['#e6ded1', '#dfd6c7', '#e9e2d6', '#dbd1c1'];
+    let sd = 9187;
+    const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        cx.fillStyle = cols[Math.floor(rn() * cols.length)];
+        cx.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+        cx.fillStyle = 'rgba(255,252,246,0.18)';
+        cx.fillRect(x * 64 + 4, y * 64 + 4, 56, 14);
+      }
+    }
+    cx.strokeStyle = 'rgba(130, 114, 92, 0.20)'; cx.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      cx.beginPath(); cx.moveTo(i * 64, 0); cx.lineTo(i * 64, 256); cx.stroke();
+      cx.beginPath(); cx.moveTo(0, i * 64); cx.lineTo(256, i * 64); cx.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 7);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    return t;
+  }
+  function makeWoodGrainTex() {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#d7b892'; cx.fillRect(0, 0, 256, 128);
+    let sd = 3137;
+    const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let y = 0; y < 128; y += 2) {
+      const v = Math.sin(y * 0.19) * 8 + (rn() - 0.5) * 14;
+      cx.fillStyle = v > 0 ? 'rgba(145, 102, 58, 0.12)' : 'rgba(255, 240, 218, 0.12)';
+      cx.fillRect(0, y, 256, 2);
+    }
+    cx.strokeStyle = 'rgba(110, 74, 38, 0.15)'; cx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const yy = 10 + i * 20;
+      cx.beginPath(); cx.moveTo(0, yy); cx.bezierCurveTo(80, yy + 4, 170, yy - 4, 256, yy + 1); cx.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    return t;
+  }
+  function makeMarbleTex() {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const cx = cv.getContext('2d');
+    const bg = cx.createLinearGradient(0, 0, 256, 256);
+    bg.addColorStop(0, '#fcfaf6'); bg.addColorStop(1, '#f3ede2');
+    cx.fillStyle = bg; cx.fillRect(0, 0, 256, 256);
+    cx.strokeStyle = 'rgba(182, 162, 134, 0.24)'; cx.lineWidth = 1.6;
+    for (let i = 0; i < 5; i++) {
+      cx.beginPath();
+      cx.moveTo(0, 32 + i * 44);
+      cx.bezierCurveTo(78, 12 + i * 44, 168, 56 + i * 44, 256, 24 + i * 44);
+      cx.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 1);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    return t;
+  }
+  function makeWallPanelTex() {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const cx = cv.getContext('2d');
+    const wg = cx.createLinearGradient(0, 0, 0, 256);
+    wg.addColorStop(0, '#f5f0e7'); wg.addColorStop(0.65, '#eee7db'); wg.addColorStop(1, '#e6dccb');
+    cx.fillStyle = wg; cx.fillRect(0, 0, 256, 256);
+    cx.strokeStyle = 'rgba(186, 168, 142, 0.22)'; cx.lineWidth = 2;
+    for (let x = 32; x < 256; x += 64) { cx.beginPath(); cx.moveTo(x, 160); cx.lineTo(x, 256); cx.stroke(); }
+    cx.fillStyle = 'rgba(212, 164, 72, 0.35)'; cx.fillRect(0, 158, 256, 4);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(5, 1);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
     return t;
   }
   const brushNormal = makeBrushedNormalTex();
+  const floorTileTex = makeFloorTileTex();
+  const woodGrainTex = makeWoodGrainTex();
+  const marbleTex = makeMarbleTex();
+  const wallPanelTex = makeWallPanelTex();
 
   // ---- 基础材质 ----
-  const goldPolishMat = new THREE.MeshStandardMaterial({ color: 0xf4c45c, metalness: 1, roughness: 0.12, envMapIntensity: 1.9 });
+  const goldPolishMat = new THREE.MeshStandardMaterial({ color: 0xf6c860, metalness: 1, roughness: 0.10, envMapIntensity: 2.05 });
   const goldSatinMat = new THREE.MeshStandardMaterial({
-    color: 0xecc060, metalness: 1, roughness: 0.28, envMapIntensity: 1.7,
+    color: 0xeec162, metalness: 1, roughness: 0.26, envMapIntensity: 1.8,
     normalMap: brushNormal, normalScale: new THREE.Vector2(0.55, 0.55)
   });
   const goldIngotMat = new THREE.MeshStandardMaterial({
-    color: 0xf8cc6e, metalness: 1, roughness: 0.2, envMapIntensity: 1.85,
+    color: 0xfad072, metalness: 1, roughness: 0.18, envMapIntensity: 1.95,
     normalMap: brushNormal, normalScale: new THREE.Vector2(0.35, 0.35), side: THREE.DoubleSide
   });
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a448, roughness: 0.26, metalness: 0.9, envMapIntensity: 1.45 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd8a84a, roughness: 0.24, metalness: 0.92, envMapIntensity: 1.55 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.2, metalness: 0.92, envMapIntensity: 1.5 });
-  const woodOakMat = new THREE.MeshStandardMaterial({ color: 0xd7ba96, roughness: 0.64, metalness: 0.04, envMapIntensity: 0.55 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf2ede4, roughness: 0.85, metalness: 0.02, envMapIntensity: 0.4 });
-  const slateMat = new THREE.MeshStandardMaterial({ color: 0x33414e, roughness: 0.55, metalness: 0.25, envMapIntensity: 0.7 });
+  const woodOakMat = new THREE.MeshStandardMaterial({ color: 0xe2c8a8, map: woodGrainTex, roughness: 0.58, metalness: 0.04, envMapIntensity: 0.62 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xfaf7f2, map: wallPanelTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
+  const slateMat = new THREE.MeshStandardMaterial({ color: 0x2d3a47, roughness: 0.52, metalness: 0.28, envMapIntensity: 0.78 });
 
   function roundedRectShape(w, h, r) {
     const s = new THREE.Shape(); const x = -w / 2, y = -h / 2;
@@ -127,11 +211,18 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   // ---- 实体门店建筑与前台柜台 ----
   const shopRoom = new THREE.Group();
-  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(56, 44), new THREE.MeshStandardMaterial({ color: 0xdfd7ca, roughness: 0.78 }));
+  const floorMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(56, 44),
+    new THREE.MeshStandardMaterial({ color: 0xf3ede2, map: floorTileTex, roughness: 0.68, metalness: 0.04 })
+  );
   floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = -4.2; shopRoom.add(floorMesh);
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(46, 18, 0.6), wallMat);
   backWall.position.set(0, 4.2, -11.2); shopRoom.add(backWall);
+
+  // 墙腰黄铜装饰条（增加空间纵深层次）
+  const wallRail = new THREE.Mesh(new THREE.BoxGeometry(45.8, 0.14, 0.12), brassMat);
+  wallRail.position.set(0, 0.55, -10.86); shopRoom.add(wallRail);
 
   // 落地玻璃窗框（左后方采光 + 日光窗景纹理 + 窗格分割）
   const winFrame = new THREE.Mesh(new THREE.BoxGeometry(8.6, 8.2, 0.35), slateMat);
@@ -151,25 +242,34 @@ export function createScene3D(THREE, container, craft, CFG) {
   const winMullH = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.18, 0.14), slateMat);
   winMullH.position.set(-10.5, 5.2, -10.52); shopRoom.add(winMullH);
 
-  // 前台接待木质吧台（分隔顾客区与你的维修台）
+  // 前台接待木质吧台（大理石台面 + 暖橡木立面 + 黄铜嵌线，分隔顾客区与工作台）
   const counterGrp = new THREE.Group();
   const counterBody = new THREE.Mesh(new THREE.BoxGeometry(26, 4.0, 2.2), woodOakMat);
   counterBody.position.set(0, -2.0, -4.7); counterGrp.add(counterBody);
-  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.24, 2.6), new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.35, metalness: 0.05 }));
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.24, 2.6), new THREE.MeshStandardMaterial({ color: 0xfdfbf7, map: marbleTex, roughness: 0.28, metalness: 0.06 }));
   counterTop.position.set(0, 0.1, -4.7); counterGrp.add(counterTop);
-  const counterTrim = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.1, 2.64), brassMat);
+  const counterTrim = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.11, 2.65), brassMat);
   counterTrim.position.set(0, -0.04, -4.7); counterGrp.add(counterTrim);
+  const counterFrontPlaque = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.08, 0.08), brassMat);
+  counterFrontPlaque.position.set(0, -1.0, -3.58); counterGrp.add(counterFrontPlaque);
   shopRoom.add(counterGrp);
 
-  // 店招匾额（墙上 ATELIER AURUM · 金工修复）
-  const signCv = document.createElement('canvas'); signCv.width = 512; signCv.height = 112;
+  // 店招匾额（实体黄铜外框 + ATELIER AURUM · 金匠小铺精工修复）
+  const signFrame = new THREE.Mesh(new THREE.BoxGeometry(7.9, 1.92, 0.18), brassMat);
+  signFrame.position.set(0, 8.2, -10.92); shopRoom.add(signFrame);
+  const signCv = document.createElement('canvas'); signCv.width = 768; signCv.height = 176;
   const sgx = signCv.getContext('2d');
-  sgx.fillStyle = '#24303c'; sgx.fillRect(0, 0, 512, 112);
-  sgx.strokeStyle = '#e8be6b'; sgx.lineWidth = 6; sgx.strokeRect(8, 8, 496, 96);
-  sgx.fillStyle = '#f8dea0'; sgx.font = 'bold 34px sans-serif'; sgx.textAlign = 'center'; sgx.textBaseline = 'middle';
-  sgx.fillText('金匠小铺 · 精工修复', 256, 56);
+  const sGrad = sgx.createLinearGradient(0, 0, 0, 176);
+  sGrad.addColorStop(0, '#273544'); sGrad.addColorStop(1, '#1b242f');
+  sgx.fillStyle = sGrad; sgx.fillRect(0, 0, 768, 176);
+  sgx.strokeStyle = '#ecc36d'; sgx.lineWidth = 6; sgx.strokeRect(10, 10, 748, 156);
+  sgx.strokeStyle = 'rgba(236,195,109,0.35)'; sgx.lineWidth = 2; sgx.strokeRect(20, 20, 728, 136);
+  sgx.fillStyle = '#d9b56c'; sgx.font = 'bold 22px sans-serif'; sgx.textAlign = 'center'; sgx.textBaseline = 'middle';
+  sgx.fillText('A T E L I E R   A U R U M', 384, 52);
+  sgx.fillStyle = '#fae5af'; sgx.font = 'bold 46px sans-serif';
+  sgx.fillText('金匠小铺 · 精工修复', 384, 114);
   const signTex = new THREE.CanvasTexture(signCv); signTex.colorSpace = THREE.SRGBColorSpace;
-  const shopSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.65), new THREE.MeshBasicMaterial({ map: signTex }));
+  const shopSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.72), new THREE.MeshBasicMaterial({ map: signTex }));
   shopSign.position.set(0, 8.2, -10.8); shopRoom.add(shopSign);
 
   // 洞洞板工具墙（手机维修店标志元素）
@@ -428,7 +528,7 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   // 背景排队等候顾客池（最多 3 位在后台站立晃动）
   const queuePool = [];
-  const queueSpots = [[-3.8, -1.15, -8.2], [3.6, -1.15, -8.3], [-5.6, -1.15, -9.1]];
+  const queueSpots = [[-2.5, -1.15, -8.3], [2.5, -1.15, -8.3], [-1.7, -1.15, -9.4]];
   for (let i = 0; i < 3; i++) {
     const qg = new THREE.Group();
     qg.position.set(queueSpots[i][0], queueSpots[i][1], queueSpots[i][2]);
@@ -1045,22 +1145,34 @@ export function createScene3D(THREE, container, craft, CFG) {
     bendGuide.position.z = 0;
   }
 
-  // ---- 抛光芯棒 ----
+  // ---- 抛光芯棒与卷圆成型压棒 ----
   const mandrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 4.4, 32), chromeMat);
   mandrel.position.y = 2.1; mandrel.visible = false; workGroup.add(mandrel);
+  const bendToolGrp = new THREE.Group();
+  const btHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.2, 16), woodOakMat);
+  btHandle.position.set(0.55, 1.35, 0); btHandle.rotation.z = -0.45; bendToolGrp.add(btHandle);
+  const btCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.35, 16), brassMat);
+  btCollar.position.set(0.12, 0.42, 0); btCollar.rotation.z = -0.45; bendToolGrp.add(btCollar);
+  const btRoller = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 20), chromeMat);
+  btRoller.position.set(0, 0.16, 0); btRoller.rotation.x = Math.PI / 2; bendToolGrp.add(btRoller);
+  bendToolGrp.visible = false; scene.add(bendToolGrp);
 
-  // ---- 精美天鹅绒首饰礼盒（成品鉴赏与交付，借鉴修手机店完修装盒仪式感）----
+  // ---- 精美天鹅绒首饰礼盒（成品鉴赏与交付，平展陈列无遮挡）----
   const giftBox = new THREE.Group();
-  const boxOuterMat = new THREE.MeshStandardMaterial({ color: 0x1e2c3a, roughness: 0.45, metalness: 0.15 });
-  const boxVelvetMat = new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.92 });
-  const boxBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.72, 4.2), boxOuterMat);
-  boxBase.position.y = 0.36; giftBox.add(boxBase);
-  const boxPad = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 3.6), boxVelvetMat);
-  boxPad.position.y = 0.72; giftBox.add(boxPad);
-  const boxLid = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 4.2), boxOuterMat);
-  boxLid.position.set(0, 2.35, -2.0); boxLid.rotation.x = -1.22; giftBox.add(boxLid);
-  const boxClasp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.14), brassMat);
-  boxClasp.position.set(0, 0.65, 2.12); giftBox.add(boxClasp);
+  const boxOuterMat = new THREE.MeshStandardMaterial({ color: 0x22303e, roughness: 0.44, metalness: 0.16 });
+  const boxVelvetMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.90 });
+  const boxBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.56, 3.8), boxOuterMat);
+  boxBase.position.y = 0.28; giftBox.add(boxBase);
+  const boxRim = new THREE.Mesh(new THREE.BoxGeometry(4.26, 0.08, 3.86), brassMat);
+  boxRim.position.y = 0.55; giftBox.add(boxRim);
+  const boxPad = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.14, 3.25), boxVelvetMat);
+  boxPad.position.y = 0.62; giftBox.add(boxPad);
+  const boxLid = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 2.5), boxOuterMat);
+  boxLid.position.set(0, 0.96, -2.55); boxLid.rotation.x = -2.18; giftBox.add(boxLid);
+  const boxLidTrim = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.05, 2.1), brassMat);
+  boxLidTrim.position.set(0, 1.00, -2.50); boxLidTrim.rotation.x = -2.18; giftBox.add(boxLidTrim);
+  const boxClasp = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 0.14), brassMat);
+  boxClasp.position.set(0, 0.52, 1.93); giftBox.add(boxClasp);
   giftBox.position.set(-4.2, GROUND, 2.2);
   giftBox.visible = false;
   scene.add(giftBox);
@@ -1214,8 +1326,8 @@ export function createScene3D(THREE, container, craft, CFG) {
     const label = makeToolLabel(side < 0 ? '金条展柜' : '我的首饰展柜'); label.position.set(0, 4.45, 0.3); label.scale.set(2.6, 0.72, 1); cab.add(label);
     return cab;
   }
-  const barCab = makeCabinet(-1); barCab.position.set(-8.2, GROUND, -7.6); barCab.rotation.y = 0.42; showcaseGrp.add(barCab);
-  const jewelCab = makeCabinet(1); jewelCab.position.set(8.2, GROUND, -7.6); jewelCab.rotation.y = -0.42; showcaseGrp.add(jewelCab);
+  const barCab = makeCabinet(-1); barCab.position.set(-7.6, GROUND, -7.8); barCab.rotation.y = 0.36; showcaseGrp.add(barCab);
+  const jewelCab = makeCabinet(1); jewelCab.position.set(7.6, GROUND, -7.8); jewelCab.rotation.y = -0.36; showcaseGrp.add(jewelCab);
   for (let i = 0; i < 6; i++) {
     const col = i % 3, row = Math.floor(i / 3);
     const lx = (col - 1) * 1.5, lz = (row - 0.5) * 0.72;
@@ -1244,25 +1356,64 @@ export function createScene3D(THREE, container, craft, CFG) {
   let Wc = 1, Hc = 1, portrait = false, baseDist = 14;
   let camInit = false, shakeAmt = 0, bounceT = 0;
 
+  function applyShopLayout() {
+    const asp = camera.aspect || 1;
+    if (asp < 0.78) {
+      const cabScale = Math.max(0.68, Math.min(0.80, asp / 0.64));
+      const cabX = Math.max(3.55, Math.min(4.45, asp * 7.8));
+      barCab.position.set(-cabX, GROUND, -8.5);
+      jewelCab.position.set(cabX, GROUND, -8.5);
+      barCab.scale.setScalar(cabScale);
+      jewelCab.scale.setScalar(cabScale);
+      loanSharkGrp.position.x = -cabX + 0.65;
+      loanSharkGrp.position.z = -6.7;
+      loanSharkGrp.scale.setScalar(0.88);
+      decorShelfGrp.position.set(-4.8, GROUND - 0.1, -3.1);
+      decorShelfGrp.scale.setScalar(0.76);
+    } else if (asp < 1.18) {
+      barCab.position.set(-5.7, GROUND, -8.0);
+      jewelCab.position.set(5.7, GROUND, -8.0);
+      barCab.scale.setScalar(0.88);
+      jewelCab.scale.setScalar(0.88);
+      loanSharkGrp.position.x = -5.1;
+      loanSharkGrp.position.z = -6.4;
+      loanSharkGrp.scale.setScalar(0.94);
+      decorShelfGrp.position.set(-6.0, GROUND - 0.1, -2.9);
+      decorShelfGrp.scale.setScalar(0.88);
+    } else {
+      barCab.position.set(-7.6, GROUND, -7.8);
+      jewelCab.position.set(7.6, GROUND, -7.8);
+      barCab.scale.setScalar(0.96);
+      jewelCab.scale.setScalar(0.96);
+      loanSharkGrp.position.x = -6.6;
+      loanSharkGrp.position.z = -6.4;
+      loanSharkGrp.scale.setScalar(1.0);
+      decorShelfGrp.position.set(-6.8, GROUND - 0.1, -2.9);
+      decorShelfGrp.scale.setScalar(1.0);
+    }
+  }
+
   function computeBaseDist() {
     const vFov = camera.fov * Math.PI / 180, hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
     const ringDiam = 2 * (Lcur / (Math.PI * 1.9));
     const span = (curShape === 'stud' || curShape === 'plaque')
-      ? Math.max(2.1, Math.max(Lcur, Wcur) * 1.32 + 0.8)
-      : Math.max(2.5, Math.max(Lcur * 0.88, ringDiam + 1.55));
-    const needH = portrait ? Math.max(4.4, span * 1.15) : span * 1.42;
-    const needV = portrait ? span * 1.35 : Math.max(4.4, span * 1.08);
-    baseDist = Math.max((needH / 2) / Math.tan(hFov / 2), (needV / 2) / Math.tan(vFov / 2)) + 1.35;
+      ? Math.max(1.55, Math.max(Lcur, Wcur) * 1.18 + 0.55)
+      : Math.max(1.85, Math.max(Lcur * 0.85, ringDiam + 1.25));
+    const needH = portrait ? Math.max(3.6, span * 1.12) : span * 1.40;
+    const needV = portrait ? span * 1.28 : Math.max(4.0, span * 1.05);
+    baseDist = Math.max((needH / 2) / Math.tan(hFov / 2), (needV / 2) / Math.tan(vFov / 2)) + 1.25;
   }
 
   function resize() {
     Wc = container.clientWidth || 1; Hc = container.clientHeight || 1;
     renderer.setSize(Wc, Hc, false); renderer.domElement.style.width = Wc + 'px'; renderer.domElement.style.height = Hc + 'px';
     camera.aspect = Wc / Hc; portrait = camera.aspect < 0.95;
+    camera.fov = portrait ? 54 : 42;
+    applyShopLayout();
     if (prevMode !== 'result' && prevMode !== 'done') workGroup.rotation.y = portrait ? Math.PI / 2 : 0;
     computeBaseDist();
     if (!camInit) {
-      camera.position.set(0.4, 7.6, 12.2);
+      camera.position.set(0.6, 6.6, 13.8);
       camera.lookAt(_lookTarget);
       camInit = true;
     }
@@ -1272,16 +1423,21 @@ export function createScene3D(THREE, container, craft, CFG) {
   function updateCamera(dt, md, stage, recArg) {
     computeBaseDist();
     const d = baseDist;
+    const asp = camera.aspect || 1;
     if (md === 'tools') {
-      _camDesired.set(0, 5.6, 13.8);
+      _camDesired.set(0, portrait ? 6.2 : 5.6, portrait ? 16.4 : 13.8);
       _lookDesired.set(0, 4.4, -9.5);
     } else if (md === 'shop' || md === 'order') {
-      if (portrait) {
-        _camDesired.set(0.0, 8.2, 14.8);
-        _lookDesired.set(-0.2, 2.2, -5.2);
+      if (asp < 0.78) {
+        const pullZ = asp < 0.52 ? 20.6 : 18.6;
+        _camDesired.set(0.0, 8.8, pullZ);
+        _lookDesired.set(0.0, 0.75, -5.6);
+      } else if (asp < 1.18) {
+        _camDesired.set(0.2, 7.6, 16.2);
+        _lookDesired.set(0.3, 1.5, -5.6);
       } else {
-        _camDesired.set(-0.2, 6.4, 12.2);
-        _lookDesired.set(-0.5, 2.4, -5.0);
+        _camDesired.set(0.9, 6.3, 13.6);
+        _lookDesired.set(0.9, 2.0, -5.2);
       }
     } else if (md === 'recovery') {
       const rs = recArg ? recArg.stage : 'collect';
@@ -1305,11 +1461,13 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
     } else if (md === 'result' || md === 'done') {
       if (portrait) {
-        _camDesired.set(-4.2, d * 0.50, d * 0.72);
-        _lookDesired.set(-4.2, 0.9, 2.2);
+        const dr = Math.max(d, 7.2);
+        _camDesired.set(-3.4, dr * 0.56, dr * 0.88);
+        _lookDesired.set(-4.2, -0.55, 2.45);
       } else {
-        _camDesired.set(-2.0, d * 0.48, d * 0.78);
-        _lookDesired.set(-2.2, 1.0, 2.0);
+        const dr = Math.max(d, 6.2);
+        _camDesired.set(-1.3, dr * 0.48, dr * 0.84);
+        _lookDesired.set(-2.2, 0.65, 2.1);
       }
     } else if (stage === 'melt') {
       // 熔金镜头：至少保持 12.5 单位距离，避免小件（戒指）时镜头怼进坩埚
@@ -1373,21 +1531,30 @@ export function createScene3D(THREE, container, craft, CFG) {
     if (!rect.width || !rect.height) return null;
     const lx = cx - rect.left, ly = cy - rect.top;
     if (modeArg === 'tools') {
+      ndc.x = (lx / rect.width) * 2 - 1; ndc.y = -(ly / rect.height) * 2 + 1;
+      ray.setFromCamera(ndc, camera);
+      for (const it of toolWallItems) {
+        if (ray.intersectObject(it.grp, true).length) {
+          return { kind: 'tool', id: it.id, u: null, v: null, px: it.worldX, py: it.worldY, pz: it.worldZ };
+        }
+      }
       let best = null, bestD = Infinity;
       for (const it of toolWallItems) {
         const sp = projectToScreen(it.worldX, it.worldY, it.worldZ);
         const d = Math.hypot(sp.x - lx, sp.y - ly);
-        const R = Math.max(46, container.clientWidth * 0.075);
+        const R = Math.max(46, container.clientWidth * 0.085);
         if (d < R && d < bestD) { bestD = d; best = { kind: 'tool', id: it.id, u: null, v: null, px: it.worldX, py: it.worldY, pz: it.worldZ }; }
       }
       return best;
     }
     if (modeArg === 'shop') {
-      const barSp = projectToScreen(-8.2, GROUND + 1.6, -7.6);
-      const showSp = projectToScreen(8.2, GROUND + 1.6, -7.6);
-      const R = Math.max(38, container.clientWidth * 0.06);
+      const barSp = projectToScreen(barCab.position.x, GROUND + 1.6, barCab.position.z);
+      const showSp = projectToScreen(jewelCab.position.x, GROUND + 1.6, jewelCab.position.z);
+      const loanSp = projectToScreen(loanSharkGrp.position.x, 1.5, loanSharkGrp.position.z);
+      const R = Math.max(42, container.clientWidth * 0.075);
       if (Math.hypot(barSp.x - lx, barSp.y - ly) < R) return { kind: 'bar', u: null, v: null };
       if (Math.hypot(showSp.x - lx, showSp.y - ly) < R) return { kind: 'showcase', u: null, v: null };
+      if (Math.hypot(loanSp.x - lx, loanSp.y - ly) < R) return { kind: 'loan', u: null, v: null };
       return null;
     }
     ndc.x = (lx / rect.width) * 2 - 1; ndc.y = -(ly / rect.height) * 2 + 1;
@@ -1441,7 +1608,8 @@ export function createScene3D(THREE, container, craft, CFG) {
   let ptr = { u: 0.5, v: 0.5, px: 0, py: 0, pz: 0 };
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
   let lastCustCid = null, custApproachT = 1, lastReactSeq = -1, custReactType = null, custReactT = 0;
-  let inspectYaw = 0, inspectPitch = 0.35;
+  let inspectYaw = 0, inspectPitch = 0.35, inspectVelYaw = 0, inspectVelPitch = 0, inspectPauseT = 0;
+  let prevReadyStage = '', prevReadyVal = false;
   const toolPos = new THREE.Vector3(); let toolInit = false;
   const _spoutPos = new THREE.Vector3(), _moldTarget = new THREE.Vector3(), _streamVec = new THREE.Vector3(), _upVec = new THREE.Vector3(0, 1, 0);
   const _crucHome = new THREE.Vector3(0, GROUND, 0);
@@ -1456,8 +1624,11 @@ export function createScene3D(THREE, container, craft, CFG) {
     zScale: () => 1,
     setStage() {},
     orbitInspect(dx, dy) {
-      inspectYaw += dx * 0.01;
-      inspectPitch = Math.max(-0.2, Math.min(1.1, inspectPitch + dy * 0.008));
+      inspectYaw += dx * 0.011;
+      inspectPitch = Math.max(-0.2, Math.min(1.1, inspectPitch + dy * 0.009));
+      inspectVelYaw = Math.max(-2.5, Math.min(2.5, dx * 0.14));
+      inspectVelPitch = Math.max(-1.8, Math.min(1.8, dy * 0.10));
+      inspectPauseT = 1.8;
     },
     strike(u, v, worldPt) {
       strikeT = 1; bounceT = 1;
@@ -1524,8 +1695,12 @@ export function createScene3D(THREE, container, craft, CFG) {
         jewelShowSlots[i].visible = shopLike && i < (shopState.showcase || 0);
       }
       if (shopLike) {
-        barCab.rotation.y = 0.42 + Math.sin(time * 0.8) * 0.035;
-        jewelCab.rotation.y = -0.42 + Math.sin(time * 0.8 + 1.2) * 0.035;
+        applyShopLayout();
+        barCab.rotation.y = (portrait ? 0.28 : 0.36) + Math.sin(time * 0.8) * 0.03;
+        jewelCab.rotation.y = (portrait ? -0.28 : -0.36) + Math.sin(time * 0.8 + 1.2) * 0.03;
+        for (let i = 0; i < jewelShowSlots.length; i++) {
+          if (jewelShowSlots[i].visible) jewelShowSlots[i].rotation.y = Math.sin(time * 1.1 + i * 0.9) * 0.28;
+        }
       }
       const nightK = Math.max(0, Math.min(1, shopState.night || 0));
       keyLight.intensity = 1.75 - nightK * 0.95;
@@ -1624,9 +1799,9 @@ export function createScene3D(THREE, container, craft, CFG) {
         custSamplePreview.grp.position.set(0, 0.42, -4.35 - 0.9 * (1 - moveE));
         custSamplePreview.grp.rotation.z = time * 0.55;
 
-        // 3D 对话气泡：跟随顾客头顶，显示当前对白
+        // 3D 对话气泡：仅在桌面宽屏显示（竖屏已有 HTML 顾客卡片，避免背景文字叠字干扰）
         const sayTxt = String(activeCust.say || activeCust.line || '').trim();
-        const showBubble = showCust && !isWalking && !!sayTxt;
+        const showBubble = !portrait && showCust && !isWalking && !!sayTxt;
         custBubble.visible = showBubble;
         if (showBubble) {
           if (sayTxt !== bubbleShownText) { bubbleShownText = sayTxt; drawCustBubble(sayTxt); }
@@ -1649,18 +1824,19 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
       }
 
-      // 高利贷商人「金链陈」：门店左侧常驻，打开借钱抽屉时金链发光招手
+      // 高利贷商人「金链陈」：门店左侧常驻，按视口收拢至视野内，打开借钱抽屉时金链发光招手
       loanSharkGrp.visible = shopLike;
       if (shopLike) {
         const lhot = !!shopState.loanOpen;
         loanSharkGrp.position.y = -1.15 + Math.sin(time * 1.8) * 0.035;
         loanSharkGrp.rotation.y = 0.35 + Math.sin(time * 1.1) * 0.06;
-        loanChain.material.emissiveIntensity = lhot ? 0.85 + Math.sin(time * 6) * 0.35 : 0.35;
+        loanChain.material.emissiveIntensity = lhot ? 0.85 + Math.sin(time * 6) * 0.35 : 0.38 + Math.sin(time * 2.2) * 0.12;
         loanChain.scale.setScalar(lhot ? 1.05 + Math.sin(time * 5) * 0.035 : 1);
         loanArmR.rotation.z = lhot ? 0.28 + Math.sin(time * 5) * 0.35 : 0.28;
       }
 
       decorShelfGrp.visible = !resultLike && !inRec;
+      trayGrp.visible = !resultLike && !inRec;
       headMat.color.setHex(0x94a3b8); headMat.roughness = 0.26;
       torchTankMat.color.setHex(0x2f3a48);
 
@@ -1912,15 +2088,21 @@ export function createScene3D(THREE, container, craft, CFG) {
           if (isFlatPiece) {
             workGroup.position.y += (GROUND + 1.2 - workGroup.position.y) * Math.min(1, dt * 8);
             workGroup.rotation.x += (0.86 - workGroup.rotation.x) * Math.min(1, dt * 8);
-            workGroup.rotation.y += (Math.sin(time * 0.45) * 0.22 - workGroup.rotation.y) * Math.min(1, dt * 6);
+            if (!extra.touching) workGroup.rotation.y += (Math.sin(time * 0.45) * 0.22 - workGroup.rotation.y) * Math.min(1, dt * 6);
           } else {
             workGroup.position.y += (GROUND - workGroup.position.y) * Math.min(1, dt * 8);
             workGroup.rotation.x += (0 - workGroup.rotation.x) * Math.min(1, dt * 8);
-            workGroup.rotation.y += dt * (inEngrave ? 0.20 : 0.25);
+            if (!extra.touching) workGroup.rotation.y += dt * (inEngrave ? 0.20 : 0.25);
           }
           workGroup.scale.set(1, 1, 1);
         } else if (resultLike) {
-          inspectYaw += dt * 0.42;
+          if (inspectPauseT > 0) inspectPauseT = Math.max(0, inspectPauseT - dt);
+          else inspectYaw += dt * 0.42;
+          inspectYaw += inspectVelYaw * dt;
+          inspectPitch = Math.max(-0.2, Math.min(1.1, inspectPitch + inspectVelPitch * dt));
+          const damp = Math.exp(-6.5 * dt);
+          inspectVelYaw *= damp;
+          inspectVelPitch *= damp;
           workGroup.rotation.y = inspectYaw;
           workGroup.position.x += (-4.2 - workGroup.position.x) * Math.min(1, dt * 5);
           workGroup.position.z += (2.2 - workGroup.position.z) * Math.min(1, dt * 5);
@@ -1949,6 +2131,22 @@ export function createScene3D(THREE, container, craft, CFG) {
         else if (inPolish && (craftRef.burnWarn || 0) > 0.35) { glow = (craftRef.burnWarn - 0.35) * 0.7; goldMat.emissive.setRGB(1, 0.22, 0.04); }
         else goldMat.emissive.setRGB(1, 0.36, 0.08);
         goldMat.emissiveIntensity = glow;
+
+        if (md === 'work' && (inHammer || inEngrave || inPolish)) {
+          const nowReady = inHammer ? craftRef.hammerMetrics().ready
+            : (inEngrave ? craftRef.engraveMetrics().ready : craftRef.polishMetrics().ready);
+          if (prevReadyStage !== stage) {
+            prevReadyStage = stage; prevReadyVal = !!nowReady;
+          } else if (!prevReadyVal && nowReady) {
+            prevReadyVal = true;
+            api.celebrate();
+          } else if (!nowReady) {
+            prevReadyVal = false;
+          }
+        } else {
+          prevReadyStage = stage;
+          prevReadyVal = false;
+        }
       }
 
       if (inBend && craftRef && craftRef.bendDone && weldFlash <= 0 && !craftRef._weldShown) {
@@ -2080,11 +2278,25 @@ export function createScene3D(THREE, container, craft, CFG) {
 
       hammer.visible = inHammer && hasPtr;
       if (inHammer) {
-        if (strikeT > 0) strikeT = Math.max(0, strikeT - dt / 0.14);
+        if (strikeT > 0) strikeT = Math.max(0, strikeT - dt / 0.16);
         const prog = 1 - strikeT;
-        const slam = strikeT > 0 ? (prog < 0.28 ? Math.pow(prog / 0.28, 2) : 1 - (prog - 0.28) / 0.72) : 0;
-        hammer.position.set(toolPos.x, toolPos.y + 1.32 - slam * 1.24, toolPos.z);
-        hammer.rotation.x = strikeT > 0 ? -0.42 * slam : 0;
+        let offset = 0;
+        if (strikeT > 0) {
+          if (prog < 0.16) offset = -0.25 * (prog / 0.16);
+          else if (prog < 0.36) offset = -0.25 + 1.25 * Math.pow((prog - 0.16) / 0.20, 2);
+          else offset = 1.0 * (1 - (prog - 0.36) / 0.64);
+        }
+        hammer.position.set(toolPos.x, toolPos.y + 1.32 - offset * 1.24, toolPos.z);
+        hammer.rotation.x = strikeT > 0 ? -0.44 * Math.max(-0.2, offset) : 0;
+      }
+
+      const bending = inBend && pointer && pointer.down && craftRef && !craftRef.bendDone;
+      bendToolGrp.visible = inBend && hasPtr && (!craftRef || !craftRef.bendDone);
+      if (bendToolGrp.visible) {
+        const ang = Math.atan2(toolPos.x, toolPos.z);
+        bendToolGrp.position.set(toolPos.x, toolPos.y + (bending ? 0.08 : 0.22), toolPos.z);
+        bendToolGrp.rotation.set(0, -ang + Math.PI / 2, bending ? -0.18 : 0);
+        if (bending && Math.random() < 0.22) spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55);
       }
 
       // 电动旋转抛光笔
@@ -2138,7 +2350,7 @@ export function createScene3D(THREE, container, craft, CFG) {
         if (dustLife[i] <= 0) continue; dustChanged = true; dustLife[i] -= dt; dustVel[i * 3 + 1] -= 6.5 * dt;
         dustPos[i * 3] += dustVel[i * 3] * dt; dustPos[i * 3 + 1] += dustVel[i * 3 + 1] * dt; dustPos[i * 3 + 2] += dustVel[i * 3 + 2] * dt;
         if (dustPos[i * 3 + 1] <= GROUND + 0.1 || dustLife[i] <= 0) { dustLife[i] = 0; dustPos[i * 3 + 1] = -20; dustMesh.setMatrixAt(i, zeroM); }
-        else { dustDummy.position.set(dustPos[i * 3], dustPos[i * 3 + 1], dustPos[i * 3 + 2]); dustDummy.scale.setScalar(0.11 + Math.random() * 0.10); dustDummy.rotation.set(time * 3 + i, i, 0); dustDummy.updateMatrix(); dustMesh.setMatrixAt(i, dustDummy.matrix); }
+        else { dustDummy.position.set(dustPos[i * 3], dustPos[i * 3 + 1], dustPos[i * 3 + 2]); dustDummy.scale.setScalar(Math.max(0.05, dustLife[i] / 1.2) * 0.16); dustDummy.rotation.set(time * 3 + i, i, 0); dustDummy.updateMatrix(); dustMesh.setMatrixAt(i, dustDummy.matrix); }
       }
       if (dustChanged) dustMesh.instanceMatrix.needsUpdate = true;
 

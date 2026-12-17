@@ -9,6 +9,8 @@ export class Craft {
     this.NZ = cfg.grid.NZ;
     this.N = this.NX * this.NZ;
     this._tmp = new Float32Array(this.N);
+    this._hmTmp = new Float32Array(this.N);
+    this._hmBl = new Float32Array(this.N);
     this.version = 0;
     this.jobType = opts.jobType || 'bespoke';
     this.category = opts.category || (opts.spec && opts.spec.category) || 'bangle';
@@ -291,6 +293,7 @@ export class Craft {
         }
       }
     }
+    let changed = !!(active && u != null);
     const kd = Math.min(0.22, m.DIFFUSE * dt);
     for (let i = 0; i < NX; i++) {
       const iu = i > 0 ? i - 1 : 0, id = i < NX - 1 ? i + 1 : NX - 1;
@@ -306,9 +309,10 @@ export class Craft {
         if (t > tMax) cool *= 5; else if (t > bandHi) cool *= 3.5;
         if (t > m.T_AMBIENT) nt -= cool * dt;
         nt = Math.max(m.T_AMBIENT, nt);
+        if (Math.abs(nt - t) > 0.02) changed = true;
         this._tmp[k] = nt;
-        if (nt >= m.T_BAND_LO && nt <= bandHi) this.band[k] += dt;
-        else if (nt > bandHi && nt <= tMax) this.band[k] += dt * 0.5;
+        if (nt >= m.T_BAND_LO && nt <= bandHi) { this.band[k] += dt; changed = true; }
+        else if (nt > bandHi && nt <= tMax) { this.band[k] += dt * 0.5; changed = true; }
       }
     }
     this.temp.set(this._tmp);
@@ -332,6 +336,7 @@ export class Craft {
       if (tipT > tMax && moving < m.OVERHEAT_SPEED) {
         this._meltOverTimer += dt;
         this.overheatWarn = clamp(this._meltOverTimer / overHold, 0, 1);
+        changed = true;
         if (this._meltOverTimer > overHold) {
           if (this.overheatMelt < 3) this.overheatMelt++;
           this._meltOverTimer = 0;
@@ -347,15 +352,17 @@ export class Craft {
             }
           }
         }
-      } else {
+      } else if (this._meltOverTimer > 0) {
         this._meltOverTimer = Math.max(0, this._meltOverTimer - dt * 2);
         this.overheatWarn = clamp(this._meltOverTimer / overHold, 0, 1);
+        changed = true;
       }
-    } else {
+    } else if (this._meltOverTimer > 0) {
       this._meltOverTimer = Math.max(0, this._meltOverTimer - dt * 2);
       this.overheatWarn = clamp(this._meltOverTimer / overHold, 0, 1);
+      changed = true;
     }
-    this.version++;
+    if (changed) this.version++;
   }
 
   meltMetrics() {
@@ -455,7 +462,7 @@ export class Craft {
     const unif = clamp(1 - (sd / Math.max(0.2, mean)) / unifTol, 0, 1);
 
     const R = 3;
-    const tmp = new Float32Array(N), bl = new Float32Array(N);
+    const tmp = this._hmTmp, bl = this._hmBl;
     for (let i = 0; i < NX; i++) {
       for (let j = 0; j < NZ; j++) {
         let s = 0, c = 0;
@@ -498,6 +505,7 @@ export class Craft {
     const heatCool = p.HEAT_COOL;
     const rMin = this.spec.finish === 'satin' ? 0.18 : p.R_MIN;
 
+    let changed = !!(active && u != null);
     if (active && u != null) {
       const ci = clamp(u, 0, 1) * (NX - 1);
       const cj = clamp(v, 0, 1) * (NZ - 1);
@@ -520,12 +528,16 @@ export class Craft {
     let maxHeat = 0;
     let newlyBurned = false;
     for (let k = 0; k < N; k++) {
-      if (this.heat[k] > 0) this.heat[k] = Math.max(0, this.heat[k] - dt * heatCool);
+      if (this.heat[k] > 0) {
+        this.heat[k] = Math.max(0, this.heat[k] - dt * heatCool);
+        changed = true;
+      }
       if (this.heat[k] > maxHeat) maxHeat = this.heat[k];
       if (this.heat[k] > p.HEAT_LIMIT && !this.burned[k]) {
         this.burned[k] = 1;
         this.rough[k] = Math.min(p.R0, this.rough[k] + p.BURN_ADD);
         newlyBurned = true;
+        changed = true;
       }
     }
     this._burnCd = Math.max(0, (this._burnCd || 0) - dt);
@@ -534,7 +546,7 @@ export class Craft {
       this._burnCd = 0.5;
     }
     this.burnWarn = clamp((maxHeat - p.HEAT_LIMIT * 0.45) / (p.HEAT_LIMIT * 0.55), 0, 1);
-    this.version++;
+    if (changed) this.version++;
   }
 
   polishMetrics() {
@@ -670,5 +682,72 @@ export class Craft {
       dust: r3(base * ratio.dust / sumR),
       ash: r3(base * ratio.ash / sumR)
     };
+  }
+
+  serialize() {
+    const pack = (arr) => Array.from(arr, (v) => Math.round(v * 1000) / 1000);
+    return {
+      category: this.category,
+      jobType: this.jobType,
+      spec: this.spec,
+      stage: this.stage,
+      meltPhase: this.meltPhase,
+      _meltSnap: this._meltSnap,
+      overheatMelt: this.overheatMelt,
+      strikeCount: this.strikeCount || 0,
+      hardness: this.hardness,
+      bendProgress: this.bendProgress,
+      bendDone: this.bendDone,
+      burnCount: this.burnCount,
+      engraveOver: this.engraveOver,
+      combo: this.combo || 0,
+      comboBonus: this.comboBonus || 0,
+      comboBonusGiven: !!this.comboBonusGiven,
+      h: pack(this.h),
+      rough: pack(this.rough),
+      temp: pack(this.temp),
+      band: pack(this.band),
+      engraveMap: pack(this.engraveMap),
+      burned: Array.from(this.burned)
+    };
+  }
+
+  static restore(cfg, saved, opts = {}) {
+    const mergedOpts = Object.assign({}, saved ? {
+      jobType: saved.jobType,
+      category: saved.category,
+      spec: saved.spec
+    } : {}, opts || {});
+    const c = new Craft(cfg, mergedOpts);
+    if (!saved) return c;
+    const copyF32 = (dst, src) => {
+      if (Array.isArray(src) && src.length === dst.length) {
+        for (let i = 0; i < dst.length; i++) dst[i] = Number(src[i]) || 0;
+      }
+    };
+    copyF32(c.h, saved.h);
+    copyF32(c.rough, saved.rough);
+    copyF32(c.temp, saved.temp);
+    copyF32(c.band, saved.band);
+    copyF32(c.engraveMap, saved.engraveMap);
+    if (Array.isArray(saved.burned) && saved.burned.length === c.burned.length) {
+      for (let i = 0; i < c.burned.length; i++) c.burned[i] = saved.burned[i] ? 1 : 0;
+    }
+    c.stage = saved.stage || c.stage;
+    c.meltPhase = saved.meltPhase || c.meltPhase;
+    if (c.meltPhase === 'cast') c.meltPhase = 'done';
+    c._meltSnap = saved._meltSnap || c._meltSnap;
+    c.overheatMelt = saved.overheatMelt || 0;
+    c.strikeCount = saved.strikeCount || 0;
+    c.hardness = saved.hardness || 0;
+    c.bendProgress = saved.bendProgress || 0;
+    c.bendDone = !!saved.bendDone;
+    c.burnCount = saved.burnCount || 0;
+    c.engraveOver = saved.engraveOver || 0;
+    c.combo = saved.combo || 0;
+    c.comboBonus = saved.comboBonus || 0;
+    c.comboBonusGiven = !!saved.comboBonusGiven;
+    c.version++;
+    return c;
   }
 }
