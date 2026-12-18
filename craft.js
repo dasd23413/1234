@@ -40,6 +40,7 @@ export class Craft {
   }
 
   resetAll() {
+    this._polishDirty = true; this._engraveDirty = true; this._polishCache = null; this._engraveCache = null;
     const m = this.cfg.melt;
     this.h = new Float32Array(this.N).fill(1.0);
     this.mark = new Float32Array(this.N);
@@ -78,6 +79,12 @@ export class Craft {
     this.annealGlow = 0;
     this.rhythm = 0.62;
     this._lastStrikeGap = null;
+    this._polishCache = null;
+    this._polishDirty = true;
+    this._polishCacheBurn = -1;
+    this._polishCacheWarn = -1;
+    this._engraveCache = null;
+    this._engraveDirty = true;
     this.heavyCount = 0;
     this.lightCount = 0;
     // 抛光
@@ -158,15 +165,19 @@ export class Craft {
           const rail = Math.abs(v - 0.13) < 0.055 || Math.abs(v - 0.87) < 0.055;
           hit = star || rail;
         } else if (pattern === 'buddha') {
-          // 佛像浮雕：头光圆环 + 肉髻/头部 + 双肩 + 莲座，作为高浮雕块面雕刻
+          // 古法佛牌高浮雕：双层包边 + 四角如意 + 头光连珠与圆光 + 佛首肉髻长耳 + 袈裟流水纹 + 禅定坐姿 + 仰覆莲座
           const cu = (u - 0.5) * 2;
           const cv = (v - 0.5) * 2;
-          const halo = Math.hypot(cu, (cv + 0.16) * 1.05) > 0.68 && Math.hypot(cu, (cv + 0.16) * 1.05) < 0.84 && cv > -0.62 && cv < 0.34;
-          const head = Math.hypot(cu * 1.55, (cv - 0.06) * 1.65) < 0.34;
-          const ushnisha = Math.hypot(cu * 2.2, (cv - 0.42) * 2.4) < 0.26;
-          const shoulder = cv > -0.64 && cv < -0.10 && Math.abs(cu) < (0.46 + (cv + 0.64) * 0.62);
-          const lotus = cv > -0.92 && cv < -0.66 && Math.abs(cu) < 0.66 && (Math.abs(Math.sin(cu * 19)) < 0.68 || cv > -0.74);
-          hit = halo || head || ushnisha || shoulder || lotus;
+          const frame = Math.abs(cu) < 0.82 && Math.abs(cv) < 0.86 && (Math.abs(Math.max(Math.abs(cu), Math.abs(cv * 0.94)) - 0.74) < 0.08);
+          const hDist = Math.hypot(cu, (cv - 0.36) * 1.05);
+          const halo = hDist > 0.36 && hDist < 0.54;
+          const ushnisha = Math.hypot(cu * 2.2, (cv - 0.70) * 2.2) < 0.22;
+          const head = Math.hypot(cu * 1.5, (cv - 0.38) * 1.5) < 0.34;
+          const ears = Math.abs(cv - 0.36) < 0.22 && Math.abs(Math.abs(cu) - 0.34) < 0.08;
+          const body = cv > -0.32 && cv < 0.18 && Math.abs(cu) < (0.40 + (0.18 - cv) * 0.44);
+          const seat = cv > -0.64 && cv <= -0.22 && Math.abs(cu) < 0.76;
+          const lotus = cv > -0.92 && cv <= -0.58 && Math.abs(cu) < 0.72;
+          hit = frame || halo || ushnisha || head || ears || body || seat || lotus;
         } else if (pattern === 'cloud') {
           // 祥云锁边：上下锁边 + 连续回卷云头 + 居中云带
           const cu = (((u * 5) % 1 + 1) % 1) * 2 - 1;
@@ -250,6 +261,7 @@ export class Craft {
 
   // 返工：把指定工序及其之后的工序重置
   resetAfter(which) {
+    this._polishDirty = true; this._engraveDirty = true; this._polishCache = null; this._engraveCache = null;
     if (which === 'melt') { this.resetAll(); return; }
     if (which === 'hammer') {
       this.mark.fill(0);
@@ -676,6 +688,7 @@ export class Craft {
 
     let changed = !!(active && u != null);
     if (active && u != null) {
+      this._polishDirty = true;
       const ci = clamp(u, 0, 1) * (NX - 1);
       const cj = clamp(v, 0, 1) * (NZ - 1);
       const R = p.RADIUS;
@@ -707,18 +720,24 @@ export class Craft {
         this.rough[k] = Math.min(p.R0, this.rough[k] + p.BURN_ADD);
         newlyBurned = true;
         changed = true;
+        this._polishDirty = true;
       }
     }
     this._burnCd = Math.max(0, (this._burnCd || 0) - dt);
     if (newlyBurned && this._burnCd <= 0) {
       this.burnCount++;
       this._burnCd = 0.5;
+      this._polishDirty = true;
     }
     this.burnWarn = clamp((maxHeat - p.HEAT_LIMIT * 0.45) / (p.HEAT_LIMIT * 0.55), 0, 1);
     if (changed) this.version++;
   }
 
   polishMetrics() {
+    if (this._polishCache && !this._polishDirty && this._polishCacheBurn === this.burnCount && Math.abs((this._polishCacheWarn || 0) - (this.burnWarn || 0)) < 0.04) {
+      return this._polishCache;
+    }
+    this._polishDirty = false;
     const { N } = this;
     const p = this.cfg.polish;
     const rMin = this.spec.finish === 'satin' ? 0.18 : p.R_MIN;
@@ -731,31 +750,47 @@ export class Craft {
     const avgR = roughSum / N;
     const penalty = Math.min(p.BURN_PENALTY_MAX, this.burnCount * p.BURN_PENALTY);
     const score = clamp(100 * cov - penalty, 0, 100);
-    return {
+    this._polishCacheBurn = this.burnCount;
+    this._polishCacheWarn = this.burnWarn;
+    this._polishCache = {
       coverage: cov, score, avgR, burnCount: this.burnCount, warn: this.burnWarn,
       phase: this.spec.finish === 'satin' ? '丝绒柔光抛' : '布轮镜面抛',
       uiCov: cov,
       ready: cov >= 0.88, complete: cov >= 0.985
     };
+    return this._polishCache;
   }
 
   // ---------------- 精雕花纹 ----------------
   engrave(dt, u, v, active) {
     if (!active || u == null || !this.hasEngrave()) return;
+    this._engraveDirty = true;
     const { NX, NZ } = this;
     const eg = this.cfg.engrave || { RADIUS: 7.4, RATE: 5.2 };
     const rate = eg.RATE;
     const R = eg.RADIUS;
+    const isPlaque = this.category === 'buddha' || this.category === 'lock' || (this.spec && (this.spec.pattern === 'buddha' || this.spec.pattern === 'longevity'));
+    const scaleJ = isPlaque ? Math.max(1, ((NX - 1) / (NZ - 1) * (0.68 / 0.46))) : 1.0;
     const ci = clamp(u, 0, 1) * (NX - 1);
     const cj = clamp(v, 0, 1) * (NZ - 1);
-    // 只有笔尖中心真正偏离纹样时才留划痕；沿纹路走笔时即使笔头覆盖略宽也不扣瑕疵
     const ciR = clamp(Math.round(ci), 0, NX - 1), cjR = clamp(Math.round(cj), 0, NZ - 1);
-    const onLine = this.engraveMask[this.idx(ciR, cjR)] > 0.25;
+    let onLine = this.engraveMask[this.idx(ciR, cjR)] > 0.25;
+    if (!onLine) {
+      for (let di = -1; di <= 1 && !onLine; di++) {
+        for (let dj0 = -1; dj0 <= 1 && !onLine; dj0++) {
+          const ni = clamp(ciR + di, 0, NX - 1), nj = clamp(cjR + dj0, 0, NZ - 1);
+          if (this.engraveMask[this.idx(ni, nj)] > 0.25) onLine = true;
+        }
+      }
+    }
+    const maxDj = isPlaque ? Math.ceil((2 * R) / scaleJ) : Math.ceil(2 * R);
     const i0 = Math.max(0, Math.floor(ci - 2 * R)), i1 = Math.min(NX - 1, Math.ceil(ci + 2 * R));
-    const j0 = Math.max(0, Math.floor(cj - 2 * R)), j1 = Math.min(NZ - 1, Math.ceil(cj + 2 * R));
+    const j0 = Math.max(0, Math.floor(cj - maxDj)), j1 = Math.min(NZ - 1, Math.ceil(cj + maxDj));
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
-        const d2 = ((i - ci) * (i - ci) + (j - cj) * (j - cj)) / (R * R);
+        const di = i - ci;
+        const dj = (j - cj) * (isPlaque ? scaleJ : 1.0);
+        const d2 = (di * di + dj * dj) / (R * R);
         if (d2 < 4) {
           const w = Math.exp(-0.5 * d2);
           const k = this.idx(i, j);
@@ -773,11 +808,15 @@ export class Craft {
   }
 
   engraveMetrics() {
-    const { N } = this;
-    const eg = this.cfg.engrave || { TARGET_COV: 0.84 };
     if (!this.hasEngrave()) {
       return { coverage: 1, score: 100, ready: true, complete: true, pattern: 'none' };
     }
+    if (this._engraveCache && !this._engraveDirty) {
+      return this._engraveCache;
+    }
+    this._engraveDirty = false;
+    const { N } = this;
+    const eg = this.cfg.engrave || { TARGET_COV: 0.84 };
     let cnt = 0, sum = 0;
     let defectSum = 0, defectN = 0;
     for (let k = 0; k < N; k++) {
@@ -792,7 +831,7 @@ export class Craft {
     const defect = clamp(defectSum / Math.max(1, N) * 1.8, 0, 1);
     const penalty = Math.min(12, this.engraveOver + defect * 16);
     const score = clamp(100 * cov - penalty, 0, 100);
-    return {
+    this._engraveCache = {
       coverage: cov,
       score,
       defect, penalty,
@@ -800,6 +839,7 @@ export class Craft {
       complete: cov >= 0.96,
       pattern: this.spec.pattern
     };
+    return this._engraveCache;
   }
 
   // ---------------- 汇总 ----------------

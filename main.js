@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261218k';
-import { Craft } from './craft.js?v=20261218k';
-import { Sfx } from './audio.js?v=20261218k';
-import { createScene2D } from './fallback2d.js?v=20261218k';
+import { CFG } from './config.js?v=20261218m';
+import { Craft } from './craft.js?v=20261218m';
+import { Sfx } from './audio.js?v=20261218m';
+import { createScene2D } from './fallback2d.js?v=20261218m';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -22,7 +22,12 @@ const ERR_KEY = 'aurum_err_log';
 const hostSDK = (typeof window !== 'undefined' && (window.tt || window.wx)) || null;
 const jjStorage = {
   get(k) { try { if (hostSDK && hostSDK.getStorageSync) { const v = hostSDK.getStorageSync(k); return (typeof v === 'string' && v) ? v : null; } } catch (e) {} try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { if (hostSDK && hostSDK.setStorageSync) { hostSDK.setStorageSync(k, v); return; } } catch (e) {} try { localStorage.setItem(k, v); } catch (e) {} },
+  set(k, v) {
+    let ok = false;
+    try { if (hostSDK && hostSDK.setStorageSync) { hostSDK.setStorageSync(k, v); ok = true; } } catch (e) {}
+    if (!ok) { try { localStorage.setItem(k, v); ok = true; } catch (e) {} }
+    if (!ok) window.__jjStorageFailed = true;
+  },
   remove(k) { try { if (hostSDK && hostSDK.removeStorageSync) { hostSDK.removeStorageSync(k); return; } } catch (e) {} try { localStorage.removeItem(k); } catch (e) {} }
 };
 const analyticsEvents = (window.__jjxpEvents = window.__jjxpEvents || []);
@@ -1789,7 +1794,13 @@ function drawerHTML() {
     <div class="note" style="margin-top:6px">${S.boutiqueUnlocked ? '★ 精品店已解锁：工费永久 +3%，每日首位必为加工单。' : `集齐 ${reqCats} 种首饰与 3 根金条可解锁「精品店」（工费 +3%）。`}</div>
     <div class="colTitle" style="margin-top:12px">作品记录</div>
     <div class="showGrid">${works}</div>
-    <div class="complianceFoot">适度游戏益脑，沉迷游戏伤身 · 本作为虚拟经营模拟，游戏内黄金/货币均为虚拟道具，不支持现实兑换</div>`;
+    <div class="complianceFoot">适度游戏益脑，沉迷游戏伤身 · 本作为虚拟经营模拟，游戏内黄金/货币均为虚拟道具，不支持现实兑换
+      <details class="legalDetails"><summary>用户协议 · 隐私政策 · 适龄提示</summary>
+        <div>用户协议：本游戏为单机模拟经营体验，不提供现金交易、账号买卖或现实黄金兑换服务。<br>
+        隐私政策：仅在本地设备保存游戏进度与错误日志，不主动上传个人信息或向第三方共享。<br>
+        适龄提示：建议 12 周岁以上玩家体验，未成年人请在监护人陪同下合理安排游戏时间。</div>
+      </details>
+    </div>`;
   }
   return `
   <div class="drawerMask" data-act="closeDrawer">
@@ -2171,14 +2182,31 @@ function updateHud(now) {
   } else if (stage === 'bend') {
     const hasEg = craft.hasEngrave();
     title = jt === 'repair' ? `2/3 · ${bendName} ${cat.name}` : `3/${bespokeTotal} · ${bendName} ${cat.name}`;
-    tip = craft.bendDone ? (hasEg ? '塑形完成，即将进入微雕…' : '塑形完成，即将进入抛光…')
-      : (isFlatShape ? `在金坯表面划圈或左右滑动完成${bendName}` : `沿发光圆环拖动完成${bendName}`);
+    let bendTip = '';
+    if (craft.bendDone) {
+      bendTip = hasEg ? (cat.id === 'buddha' ? '佛牌压边与装扣完成，即将起笔开相精雕…' : '塑形完成，即将进入微雕…') : '塑形完成，即将进入抛光…';
+    } else if (cat.id === 'buddha' || cat.id === 'lock') {
+      bendTip = '沿佛牌四周边缘滑动压实包边，并装配顶部挂环';
+    } else if (isFlatShape) {
+      bendTip = `在金坯表面划圈或左右滑动完成${bendName}`;
+    } else {
+      bendTip = `沿发光圆环拖动完成${bendName}`;
+    }
+    tip = bendTip;
     prog = craft.bendProgress; ready = craft.bendDone;
     vals = `${bendName} ${Math.round(craft.bendProgress * 100)}%`;
-    dockHtml = `<span class="autoNote">${craft.bendDone ? '塑形完成' : (isFlatShape ? '划圈或滑动塑形' : '沿圆弧快速滑动')}</span>`;
+    dockHtml = `<span class="autoNote">${craft.bendDone ? '塑形完成' : (cat.id === 'buddha' ? '四周边框压边装扣' : (isFlatShape ? '划圈或滑动塑形' : '沿圆弧快速滑动'))}</span>`;
   } else if (stage === 'engrave') {
     title = jt === 'engrave' ? `精雕铭刻 · ${patName}` : `4/${bespokeTotal} · 精雕`;
-    tip = '按住沿亮色纹路走笔，偏离留划痕';
+    let egTip = '';
+    if (ready) {
+      egTip = cat.id === 'buddha' ? '法相开相 · 慈悲佛相庄严呈现！可进入抛光' : '雕刻完成，可进入下一工序';
+    } else if (cat.id === 'buddha') {
+      egTip = '按住沿青蓝金线精雕法相，沿轮廓起刀雕出庄严佛相';
+    } else {
+      egTip = '按住沿亮色纹路走笔，偏离留划痕';
+    }
+    tip = egTip;
     prog = em.coverage; ready = em.ready;
     vals = `纹 ${Math.round(em.coverage * 100)}% · 分${Math.round(em.score)} · 瑕${Math.round((em.defect || 0) * 100)}%`;
     if ((em.defect || 0) > 0.05) warnTxt = '走笔偏离纹样，已留下划痕！';
@@ -2634,7 +2662,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261218k');
+      const mod = await import('./scene3d.js?v=20261218m');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }
@@ -2646,10 +2674,15 @@ async function boot() {
   if (S.active) { rebuildCraftFromActive(); mode = HANDS_STAGES.includes(stage) ? 'tools' : 'work'; }
   else mode = 'shop';
   render();
+  if (window.__jjStorageFailed) {
+    window.__jjStorageFailed = false;
+    try { toast('存档失败：设备存储空间不足或被禁用，请清理后重试', 'high'); } catch (e) {}
+  }
   requestAnimationFrame((t) => { lastT = t; frame(t); });
 }
 
-window.__jjxp = {
+const DEBUG_API = location.hostname === '127.0.0.1' || location.hostname === 'localhost' || /[?&]debug=1/.test(location.search);
+if (DEBUG_API) window.__jjxp = {
   get S() { return S; }, get mode() { return mode; }, get stage() { return stage; },
   get sceneMode() { return sceneMode; }, get craft() { return craft; }, get result() { return result; },
   get scene() { return scene; }, CFG, get pointer() { return pointer; },

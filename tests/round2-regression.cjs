@@ -1,5 +1,5 @@
 const {spawn}=require("child_process"); const fs=require("fs");
-const edge="C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const edge=process.env.EDGE_PATH||"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"; const BASE=process.env.BASE_URL||"http://127.0.0.1:8123";
 const ud=process.env.TEMP+"\\jjdl_"+Date.now(); fs.mkdirSync(ud,{recursive:true});const port=9600+Math.floor(Math.random()*300);
 const p=spawn(edge,["--headless=new","--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--window-size=390,844","--remote-debugging-port="+port,"--user-data-dir="+ud,"about:blank"],{stdio:"ignore"});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -12,7 +12,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const shot=async(name)=>{const s=await send("Page.captureScreenshot",{format:"png"});fs.writeFileSync(process.env.TEMP+"\\"+name,Buffer.from(s.data,"base64"));};
  await send("Runtime.enable");await send("Page.enable");
  await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:2,mobile:true});
- await send("Page.navigate",{url:"http://127.0.0.1:8123/index.html"});await sleep(4500);
+ await send("Page.navigate",{url:BASE+"/index.html"});await sleep(4500);
  const out={};
  out.boot=await ev(`({mode:__jjxp.mode,sceneMode:__jjxp.sceneMode,platform:__jjxp.platform.name,ver:document.querySelector('script[type=module]').src})`);
  // 项链 5 工序检查

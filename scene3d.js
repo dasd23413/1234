@@ -1138,7 +1138,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   const goldMat = new THREE.MeshStandardMaterial({
     vertexColors: true, metalness: 1, roughness: 1, roughnessMap: roughTex,
     normalMap: brushNormal, normalScale: new THREE.Vector2(0.30, 0.30),
-    color: 0xffc247, envMapIntensity: 1.72, emissive: new THREE.Color(1, 0.36, 0.08), emissiveIntensity: 0, side: THREE.DoubleSide
+    color: 0xffd36b, envMapIntensity: 1.72, emissive: new THREE.Color(1, 0.36, 0.08), emissiveIntensity: 0, side: THREE.DoubleSide
   });
   const workMesh = new THREE.Mesh(geo, goldMat); workMesh.frustumCulled = false; workGroup.add(workMesh);
 

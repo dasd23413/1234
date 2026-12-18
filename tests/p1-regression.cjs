@@ -1,6 +1,6 @@
 // P1 自动化回归：定制失败不退顾客金料 / 回炉满仓 / 自制返工扣克重 / 透支跳过 / 打烊结算 / 贷款到期扣款 / 旧存档迁移
 const { spawn } = require("child_process"); const fs = require("fs");
-const edge = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const edge = process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"; const BASE = process.env.BASE_URL || "http://127.0.0.1:8123";
 const ud = process.env.TEMP + "\\jjp1_" + Date.now(); fs.mkdirSync(ud, { recursive: true }); const port = 9900 + Math.floor(Math.random() * 300);
 const p = spawn(edge, ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--window-size=390,844", "--remote-debugging-port=" + port, "--user-data-dir=" + ud, "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ev = async x => { const r = await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) return { ERR: r.exceptionDetails.exception?.description || r.exceptionDetails.text }; return r.result?.value; };
   await send("Runtime.enable"); await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send("Page.navigate", { url: "http://127.0.0.1:8123/index.html" }); await sleep(4500);
+  await send("Page.navigate", { url: BASE + "/index.html" }); await sleep(4500);
   const startShowcase = `(async()=>{const X=__jjxp;const wait=ms=>new Promise(r=>setTimeout(r,ms));X.restartGame();await wait(250);const S=X.S;S.day=5;S.cash=50000;S.stock=20;S.showcase=[];S.customers=[];S.eventId='steady';S.eventChoice=0;S.lastReport=null;X.debugRender();await wait(120);
     let tab=document.querySelector('.drawerTabs [data-act="drawer"][data-tab="showcase"]');if(!tab){document.querySelector('[data-act="drawer"][data-tab="showcase"]')?.click();await wait(150);tab=document.querySelector('.drawerTabs [data-act="drawer"][data-tab="showcase"]');}
     document.querySelector('[data-act="craftShowcase"][data-cat="bangle"]')?.click();await wait(300);return {active:!!X.S.active,isShow:!!(X.S.active&&X.S.active.isShowcaseCraft),weight:X.S.active&&X.S.active.weight};})()`;
@@ -39,7 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // F 旧存档迁移
   out.migrate = await ev(`(()=>{localStorage.clear();return {seeded:false};})()`);
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.clear();localStorage.setItem('jjxp_save_v2',JSON.stringify({day:6,cash:4321,stock:12.5,goldPrice:820,bars:[],showcase:[],gallery:[],worksLog:[],collectedCats:['ring']}));}catch(e){}` });
-  await send("Page.navigate", { url: "http://127.0.0.1:8123/index.html?migtest=1" }); await sleep(4500);
+  await send("Page.navigate", { url: BASE + "/index.html?migtest=1" }); await sleep(4500);
   out.migrateAfter = await ev(`(()=>{const S=__jjxp.S;return {day:S.day,cash:S.cash,stock:S.stock,goldPrice:S.goldPrice,legacyRemoved:localStorage.getItem('jjxp_save_v2')===null,collected:S.collectedCats};})()`);
   console.log(JSON.stringify(out, null, 1)); console.log("ERRS", JSON.stringify(errs));
   ws.close(); p.kill(); process.exit(0);
