@@ -1,0 +1,21 @@
+name: sync-game
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download
+        run: curl -L --retry 3 --retry-all-errors -o /tmp/g.zip "https://aka.doubaocdn.com/s/sTbjODSxUW"
+      - name: unzip
+        run: unzip -o /tmp/g.zip -d .
+      - name: commit-and-remove-workflow
+        run: |
+          rm -f .github/workflows/sync-game.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "feat(ad): build 20261218n - TapTap rewarded video double daily tips, ad regression test"
+          git push
