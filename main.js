@@ -2171,14 +2171,31 @@ function updateHud(now) {
   } else if (stage === 'bend') {
     const hasEg = craft.hasEngrave();
     title = jt === 'repair' ? `2/3 · ${bendName} ${cat.name}` : `3/${bespokeTotal} · ${bendName} ${cat.name}`;
-    tip = craft.bendDone ? (hasEg ? '塑形完成，即将进入微雕…' : '塑形完成，即将进入抛光…')
-      : (isFlatShape ? `在金坯表面划圈或左右滑动完成${bendName}` : `沿发光圆环拖动完成${bendName}`);
+    let bendTip = '';
+    if (craft.bendDone) {
+      bendTip = hasEg ? (cat.id === 'buddha' ? '佛牌压边与装扣完成，即将起笔开相精雕…' : '塑形完成，即将进入微雕…') : '塑形完成，即将进入抛光…';
+    } else if (cat.id === 'buddha' || cat.id === 'lock') {
+      bendTip = '沿佛牌四周边缘滑动压实包边，并装配顶部挂环';
+    } else if (isFlatShape) {
+      bendTip = `在金坯表面划圈或左右滑动完成${bendName}`;
+    } else {
+      bendTip = `沿发光圆环拖动完成${bendName}`;
+    }
+    tip = bendTip;
     prog = craft.bendProgress; ready = craft.bendDone;
     vals = `${bendName} ${Math.round(craft.bendProgress * 100)}%`;
-    dockHtml = `<span class="autoNote">${craft.bendDone ? '塑形完成' : (isFlatShape ? '划圈或滑动塑形' : '沿圆弧快速滑动')}</span>`;
+    dockHtml = `<span class="autoNote">${craft.bendDone ? '塑形完成' : (cat.id === 'buddha' ? '四周边框压边装扣' : (isFlatShape ? '划圈或滑动塑形' : '沿圆弧快速滑动'))}</span>`;
   } else if (stage === 'engrave') {
     title = jt === 'engrave' ? `精雕铭刻 · ${patName}` : `4/${bespokeTotal} · 精雕`;
-    tip = '按住沿亮色纹路走笔，偏离留划痕';
+    let egTip = '';
+    if (ready) {
+      egTip = cat.id === 'buddha' ? '法相开相 · 慈悲佛相庄严呈现！可进入抛光' : '雕刻完成，可进入下一工序';
+    } else if (cat.id === 'buddha') {
+      egTip = '按住沿青蓝金线精雕法相，沿轮廓起刀雕出庄严佛相';
+    } else {
+      egTip = '按住沿亮色纹路走笔，偏离留划痕';
+    }
+    tip = egTip;
     prog = em.coverage; ready = em.ready;
     vals = `纹 ${Math.round(em.coverage * 100)}% · 分${Math.round(em.score)} · 瑕${Math.round((em.defect || 0) * 100)}%`;
     if ((em.defect || 0) > 0.05) warnTxt = '走笔偏离纹样，已留下划痕！';

@@ -93,6 +93,26 @@ export function createScene2D(container, craft, CFG) {
       ctx.moveTo(-6.5 * sc, -6 * sc); ctx.lineTo(6.5 * sc, -6 * sc);
       ctx.lineTo(8 * sc, 3 * sc); ctx.lineTo(0, 11 * sc); ctx.lineTo(-8 * sc, 3 * sc);
       ctx.closePath(); ctx.fill();
+    } else if (catId === 'buddha') {
+      ctx.beginPath(); ctx.arc(0, -16 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.stroke();
+      const r = 4.5 * sc;
+      ctx.beginPath();
+      ctx.moveTo(-11 * sc + r, -11 * sc); ctx.lineTo(11 * sc - r, -11 * sc); ctx.quadraticCurveTo(11 * sc, -11 * sc, 11 * sc, -11 * sc + r);
+      ctx.lineTo(11 * sc, 15 * sc - r); ctx.quadraticCurveTo(11 * sc, 15 * sc, 11 * sc - r, 15 * sc);
+      ctx.lineTo(-11 * sc + r, 15 * sc); ctx.quadraticCurveTo(-11 * sc, 15 * sc, -11 * sc, 15 * sc - r);
+      ctx.lineTo(-11 * sc, -11 * sc + r); ctx.quadraticCurveTo(-11 * sc, -11 * sc, -11 * sc + r, -11 * sc);
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -2 * sc, 6.5 * sc, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -2 * sc, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 7 * sc, 6.2 * sc, 2.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-7.5 * sc, 10.5 * sc, 15 * sc, 2.5 * sc);
+    } else if (catId === 'lock') {
+      ctx.beginPath(); ctx.arc(0, -10 * sc, 7.5 * sc, Math.PI, 0); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-14 * sc, -2 * sc); ctx.quadraticCurveTo(0, -7 * sc, 14 * sc, -2 * sc);
+      ctx.lineTo(12 * sc, 13 * sc); ctx.quadraticCurveTo(0, 15 * sc, -12 * sc, 13 * sc);
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 5 * sc, 4.2 * sc, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.beginPath(); ctx.arc(0, 0, 18.5 * sc, 0, Math.PI * 2); ctx.stroke();
       ctx.lineWidth = Math.max(1, lw * 0.45);
