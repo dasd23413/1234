@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261217u';
-import { Craft } from './craft.js?v=20261217u';
-import { Sfx } from './audio.js?v=20261217u';
-import { createScene2D } from './fallback2d.js?v=20261217u';
+import { CFG } from './config.js?v=20261218k';
+import { Craft } from './craft.js?v=20261218k';
+import { Sfx } from './audio.js?v=20261218k';
+import { createScene2D } from './fallback2d.js?v=20261218k';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -17,6 +17,35 @@ const HANDS_STAGES = ['melt', 'hammer', 'bend', 'engrave', 'polish'];
 // ================= 存档与状态 =================
 const SAVE_KEY = 'aurum_save_v2';
 const LEGACY_KEYS = ['jjxp_save_v4', 'jjxp_save_v3', 'jjxp_save_v2', 'jjxp_save_v1'];
+const ERR_KEY = 'aurum_err_log';
+// 轻量平台适配：抖音/微信小游戏容器若暴露 tt/wx 存储与震动优先走宿主，否则回落 localStorage
+const hostSDK = (typeof window !== 'undefined' && (window.tt || window.wx)) || null;
+const jjStorage = {
+  get(k) { try { if (hostSDK && hostSDK.getStorageSync) { const v = hostSDK.getStorageSync(k); return (typeof v === 'string' && v) ? v : null; } } catch (e) {} try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { if (hostSDK && hostSDK.setStorageSync) { hostSDK.setStorageSync(k, v); return; } } catch (e) {} try { localStorage.setItem(k, v); } catch (e) {} },
+  remove(k) { try { if (hostSDK && hostSDK.removeStorageSync) { hostSDK.removeStorageSync(k); return; } } catch (e) {} try { localStorage.removeItem(k); } catch (e) {} }
+};
+const analyticsEvents = (window.__jjxpEvents = window.__jjxpEvents || []);
+function track(ev, props) {
+  try { analyticsEvents.push(Object.assign({ ev, at: Date.now(), day: S ? S.day : 0 }, props || {})); if (analyticsEvents.length > 150) analyticsEvents.shift(); } catch (e) {}
+}
+const platformApi = {
+  name: (typeof window !== 'undefined' && window.tt) ? 'douyin' : ((typeof window !== 'undefined' && window.wx) ? 'wechat' : 'web'),
+  storage: jjStorage,
+  adsEnabled: false, iapEnabled: false,
+  // 广告/内购预留位：接入宿主 SDK 前统一返回未播放/未开通，不阻塞主流程
+  showRewardedAd: async () => false,
+  showInterstitialAd: async () => false,
+  requestPayment: async () => ({ ok: false, reason: 'not_configured' })
+};
+if (typeof window !== 'undefined') window.__jjxpPlatform = platformApi;
+function logClientError(kind, detail) {
+  try {
+    const list = JSON.parse(jjStorage.get(ERR_KEY) || '[]');
+    list.push({ kind, detail: String(detail || '').slice(0, 300), at: Date.now() });
+    jjStorage.set(ERR_KEY, JSON.stringify(list.slice(-20)));
+  } catch (e) {}
+}
 
 function freshLedger() {
   return { orderRev: 0, tradeRev: 0, scrapRev: 0, goalRev: 0, matCost: 0, penaltyOut: 0, depositIn: 0, depositOut: 0, loanOut: 0, loanIn: 0, ordersDone: 0, ordersFailed: 0 };
@@ -34,6 +63,7 @@ function freshState() {
     streak90: 0, fabBonus: false,
     audio: true,
     bankrupt: null, pendingLoanPrompt: false,
+    pendingAssetPrompt: false, pendingAssetFinalize: false, pendingRent: 0, pendingAssetShort: 0,
     loan: null,
     bars: [], showcase: [], collectedCats: [], boutiqueUnlocked: false,
     hotCat: randCat(),
@@ -52,9 +82,28 @@ function freshState() {
 
 function loadState() {
   try {
-    for (const k of LEGACY_KEYS) { try { localStorage.removeItem(k); } catch (err) {} }
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return freshState();
+    let raw = jjStorage.get(SAVE_KEY);
+    if (!raw) {
+      // 旧版本存档迁移：读取可识别的资金/库存/进度字段，迁移后删除旧键
+      for (const k of LEGACY_KEYS) {
+        const lr = jjStorage.get(k);
+        if (!lr) continue;
+        try {
+          const old = JSON.parse(lr);
+          if (old && typeof old === 'object') {
+            const st = freshState();
+            ['day', 'cash', 'stock', 'avgCost', 'goldPrice', 'audio', 'bars', 'showcase', 'collectedCats', 'worksLog', 'gallery', 'ordersDoneTotal', 'orders', 'failedOrders', 'tutorialStep'].forEach((f) => { if (old[f] !== undefined) st[f] = old[f]; });
+            if (old.scrap && typeof old.scrap === 'object') st.scrap = Object.assign(st.scrap, old.scrap);
+            if (old.goldPrice > 0) st.priceHist = [old.goldPrice];
+            for (const kk of LEGACY_KEYS) jjStorage.remove(kk);
+            return st;
+          }
+        } catch (e) {}
+      }
+      for (const kk of LEGACY_KEYS) jjStorage.remove(kk);
+      return freshState();
+    }
+    for (const k of LEGACY_KEYS) jjStorage.remove(k);
     const o = JSON.parse(raw);
     if (!o || o.v !== 4) return freshState();
     const st = Object.assign(freshState(), o);
@@ -90,7 +139,7 @@ function save() {
   saveTimer = setTimeout(() => {
     try {
       syncCraftSave();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+      jjStorage.set(SAVE_KEY, JSON.stringify(S));
     } catch (e) {}
   }, 400);
 }
@@ -98,7 +147,7 @@ function saveNow() {
   clearTimeout(saveTimer);
   try {
     syncCraftSave();
-    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    jjStorage.set(SAVE_KEY, JSON.stringify(S));
   } catch (e) {}
 }
 
@@ -107,7 +156,12 @@ function dailyRent() { return CFG.economy.dailyRentBase + Math.max(0, S.day - 1)
 function stockCap() { return CFG.economy.stockCap; }
 function barSlotCap() { return CFG.economy.barSlots; }
 function showcaseSlotCap() { return CFG.economy.showcaseSlots; }
-function haptic(ms = 12) { try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+function haptic(ms = 12) {
+  try {
+    if (hostSDK && typeof hostSDK.vibrateShort === 'function') { hostSDK.vibrateShort({ type: ms >= 25 ? 'medium' : 'light' }); return; }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
+  } catch (e) {}
+}
 function totalScrap() { const sc = S.scrap || {}; return round2((sc.edge || 0) + (sc.dust || 0) + (sc.ash || 0)); }
 function goldBarCount() { return (S.bars || []).filter((b) => b.grams >= 5).length; }
 function currentEvent() { return CFG.events.find((ev) => ev.id === S.eventId) || CFG.events[0]; }
@@ -115,7 +169,7 @@ function dayMod() {
   const ev = currentEvent();
   return Object.assign({ feeMul: ev.feeMod || 1, tipMod: ev.tipMod || 0, extraCust: ev.extraCust || 0, blockJob: false, recPenalty: 0, jobCap: ev.jobCap || 99, consumableMul: ev.consumableMul || 1, priceMul: 1, neutralOnly: false }, S.dayMods || {});
 }
-function isDayModalOpen() { return !!(S.bankrupt || S.lastReport || S.pendingLoanPrompt || S.eventChoice === null); }
+function isDayModalOpen() { return !!(S.bankrupt || S.lastReport || S.pendingLoanPrompt || S.pendingAssetPrompt || S.eventChoice === null); }
 function feedOf(w, jobType = 'bespoke') {
   if (jobType === 'refurb') return 0;
   if (jobType === 'engrave') return 0.2;
@@ -150,46 +204,82 @@ function bookUseQty(g) {
   S.stock = round2(Math.max(0, S.stock - g));
   if (S.stock <= 0.001) { S.stock = 0; S.avgCost = S.goldPrice; }
 }
-function liquidAssets() {
-  const e = CFG.economy;
-  const stockV = S.stock * S.goldPrice * e.sellBack;
-  const scTot = totalScrap();
-  // 不足 1g 的废料无法提纯也无法折现，不计入可变卖资产，避免负现金时卡死
-  const scrapV = scTot >= CFG.scrap.refineMinGram ? scTot * S.goldPrice * (CFG.scrap.liquidFactor || 0.96) : 0;
-  const barV = S.bars.reduce((a, b) => a + b.grams * S.goldPrice * e.sellBack, 0);
-  // 首饰按回收价估值（与展柜“回收变现”一致），不能按零售标价算
-  const showV = S.showcase.reduce((a, x) => a + x.val * e.showBuyMult, 0);
-  return Math.round(stockV + scrapV + barV + showV);
+// 失败自制成品回炉：返还金料，保险柜满则自动铸成 5g 金条 / 1g 金豆
+function returnRemeltGold(grams) {
+  let left = round2(Math.max(0, grams || 0));
+  const room = Math.max(0, stockCap() - S.stock);
+  const toStock = round2(Math.min(left, room));
+  S.stock = round2(S.stock + toStock);
+  left = round2(left - toStock);
+  let bars = 0, beans = 0, cashGain = 0;
+  while (left >= 4.999 && S.bars.length < barSlotCap()) {
+    S.bars.push({ uid: makeUid('bar'), grams: 5, kind: 'bar', cost: Math.round(5 * S.goldPrice * CFG.economy.usedBuyMult), day: S.day });
+    left = round2(left - 5); bars++;
+  }
+  while (left >= 0.999 && S.bars.length < barSlotCap()) {
+    S.bars.push({ uid: makeUid('bar'), grams: 1, kind: 'bean', cost: Math.round(S.goldPrice * CFG.economy.usedBuyMult), day: S.day });
+    left = round2(left - 1); beans++;
+  }
+  // 金条/金豆展柜也满时，剩余黄金按今日回收价折现入账，避免超出展柜容量丢失
+  if (left >= 0.999 && S.bars.length >= barSlotCap()) {
+    cashGain = Math.round(left * S.goldPrice * CFG.economy.sellBack);
+    S.cash += cashGain;
+    if (S.dailyLedger) S.dailyLedger.tradeRev += cashGain;
+    left = 0;
+  }
+  if (left > 0.001) {
+    if (!S.scrap) S.scrap = { edge: 0, dust: 0, ash: 0 };
+    S.scrap.edge = round3((S.scrap.edge || 0) + left);
+  }
+  return { toStock, bars, beans, cashGain, remainder: round3(left) };
 }
-// 自动变卖资产筹措现金（用于到期还贷/手动结清）：废料→金料→金条/金豆→首饰依次变现
-function raiseCashFromAssets(need) {
-  if (need <= 0) return 0;
-  const e = CFG.economy;
-  let raised = 0; const log = [];
+function liquidAssets() {
+  // 可变卖资产统一按今日金价计算：金料 + 金条/金豆 + 废料 + 展柜首饰（按金重）
   const scTot = totalScrap();
-  if (scTot >= CFG.scrap.refineMinGram && raised < need) {
-    const gain = Math.round(scTot * S.goldPrice * (CFG.scrap.liquidFactor || 0.96));
+  const barG = (S.bars || []).reduce((a, b) => a + (b.grams || 0), 0);
+  const showG = (S.showcase || []).reduce((a, j) => a + (j.grams || 0), 0);
+  return Math.round(((S.stock || 0) + barG + scTot + showG) * S.goldPrice);
+}
+function totalAssets() { return Math.round((S.cash || 0) + liquidAssets()); }
+function openAssetPromptIfNegative(finalize = false) {
+  if (S.bankrupt) return true;
+  if (S.cash >= 0) return false;
+  if (totalAssets() < 0) {
+    S.bankrupt = 'cash'; S.pendingAssetPrompt = false; S.pendingAssetFinalize = false;
+    saveNow(); render(); return true;
+  }
+  S.pendingAssetPrompt = true; S.pendingAssetFinalize = !!finalize; S.pendingAssetShort = Math.abs(Math.round(S.cash));
+  return true;
+}
+// 自动变卖资产筹措现金（用于现金为负、到期还贷/手动结清）：废料→金料→金条/金豆→首饰依次变现，按今日金价
+function raiseCashFromAssets(need) {
+  if (need <= 0) return { raised: 0, log: [] };
+  const log = [];
+  let raised = 0;
+  const scTot = totalScrap();
+  if (scTot > 0.0001 && raised < need) {
+    const gain = Math.round(scTot * S.goldPrice);
     if (gain > 0) {
       S.scrap = { edge: 0, dust: 0, ash: 0 };
       S.cash += gain; S.dailyLedger.scrapRev += gain; raised += gain; log.push(`废料${fmt(scTot, 2)}g`);
     }
   }
   if (S.stock > 0 && raised < need) {
-    const price = S.goldPrice * e.sellBack;
+    const price = S.goldPrice;
     const needG = Math.min(S.stock, Math.ceil(((need - raised) / price) * 100) / 100);
     const gain = Math.round(needG * price);
-    S.stock = round2(S.stock - needG); if (S.stock <= 0.001) S.stock = 0;
+    bookUseQty(needG);
     S.cash += gain; S.dailyLedger.tradeRev += gain; raised += gain; log.push(`金料${fmt(needG, 2)}g`);
   }
   while (S.bars.length && raised < need) {
     const b = S.bars.shift();
-    const gain = Math.round(b.grams * S.goldPrice * e.sellBack);
+    const gain = Math.round((b.grams || 0) * S.goldPrice);
     S.cash += gain; S.dailyLedger.tradeRev += gain; raised += gain;
     log.push(`${fmt(b.grams, 0)}g${(b.kind === 'bean' || b.grams <= 1) ? '金豆' : '金条'}`);
   }
   while (S.showcase.length && raised < need) {
     const j = S.showcase.shift();
-    const gain = Math.round(j.val * e.showBuyMult);
+    const gain = Math.round((j.grams || 0) * S.goldPrice);
     S.cash += gain; S.dailyLedger.tradeRev += gain; raised += gain;
     log.push(j.name || '首饰');
   }
@@ -225,17 +315,17 @@ let craftCid = null;
 let lastHudT = 0, lastStrike = 0, weighT = 0, comboT = 0, lastBurnN = 0, lastComboShown = -1, meltAnimT = 0;
 const WEIGH_DUR = 0.85;
 let annealHeld = false;
-let pointer = { id: null, u: null, v: null, down: false, lastX: 0, lastY: 0, downX: 0, downY: 0, trayIdx: -1 };
+let pointer = { id: null, u: null, v: null, down: false, lastX: 0, lastY: 0, downX: 0, downY: 0, trayIdx: -1, nx: 0.5, ny: 0.5, downAt: 0 };
 let custReact = { seq: 0, type: null };
 let toolFly = null; // 取工具飞入动画 { id, t }
 let deliveredCust = null;
-let pendingRent = 0;
 let rec = { stage: 'collect', method: 'refine', collected: { edge: 0, dust: 0, ash: 0 }, progress: 0, temp: 25, swirl: 0, animPhase: null, animT: 0, fee: 0, yieldG: 0, toStock: 0, barsCount: 0, leftoverG: 0, excessCash: 0, cashGain: 0, committed: false };
 
 const FLOAT_DEDUP = new Map();
 let pendingMediumMsgs = [];
 let mediumFlushScheduled = false;
 let lastCashShown = null;
+let assetSkipDay = -1;
 let cashDeltaTimer = null;
 
 function pushFloatNotice(msg, priority = 'medium', duration = 3100) {
@@ -294,11 +384,25 @@ const TRADE_LINES = {
 };
 const TRADE_NAMES = { used: ['街坊阿姨', '急用钱小伙', '退休教师', '小店老板'], buyBar: ['理财青年', '稳健大叔'], sellBar: ['周转老板', '典当常客'], buyJewel: ['挑礼物的男生', '精致姐姐'], sellJewel: ['断舍离女士', '搬家小哥'] };
 
+function normalizeSpec(spec, category) {
+  const out = { ...(spec || {}), category };
+  const cat = catOf(category);
+  if (category === 'necklace' || (cat && cat.noEngrave)) {
+    out.pattern = 'none';
+    out.label = '古法素链';
+  }
+  return out;
+}
+
 function hydrateCustomer(c) {
   if (!c || c.kind === 'trade') return c;
   const tpl = CFG.customers.find((t) => t.id === c.archetype) || CFG.customers[0];
   const category = c.category || (c.spec && c.spec.category) || (tpl.cats && tpl.cats[0]) || 'bangle';
-  const spec = c.spec ? { ...tpl.spec, ...c.spec, category } : { ...tpl.spec, category };
+  const rawSpec = c.spec ? { ...tpl.spec, ...c.spec, category } : { ...tpl.spec, category };
+  const spec = normalizeSpec(rawSpec, category);
+  if (category === 'necklace' && rawSpec.pattern && rawSpec.pattern !== 'none') {
+    c = { ...c, line: '“想要一条精致耐看的足金素链，编链要匀整顺滑，扣头牢靠。”' };
+  }
   return { ...c, category, jobType: c.jobType || tpl.jobType || 'bespoke', line: c.line || tpl.line, color: c.color || tpl.color, accent: c.accent || tpl.accent, spec, hagglesLeft: c.hagglesLeft != null ? c.hagglesLeft : 3, haggleBonus: c.haggleBonus || 0 };
 }
 
@@ -320,7 +424,7 @@ function makeJobCustomer(idx, tpl, forceCat = null) {
     color: tpl.color, accent: tpl.accent,
     weight, fee, baseFee: fee, S: Math.round(S.goldPrice * CFG.economy.settleFactor),
     minScore: tpl.minScore, hagglesLeft: 3, haggleBonus: 0,
-    spec: { ...tpl.spec, category }, day: S.day
+    spec: normalizeSpec({ ...tpl.spec, category }, category), day: S.day
   };
 }
 
@@ -385,7 +489,8 @@ function pickJobTemplate(forceId = null) {
   const pool = CFG.customers.filter((t) => {
     if (forceId) return t.id === forceId;
     if (t.id === 'collector') return S.ordersDoneTotal >= 6;
-    if (t.id === 'rush_vip') return S.day >= 2;
+    if (t.id === 'rush_vip' || t.id === 'devout') return S.day >= 2;
+    if (t.id === 'bridal') return S.day >= 3;
     return true;
   });
   return rnd(pool) || CFG.customers[0];
@@ -500,6 +605,7 @@ function dismissCustomer(cid) {
 function cyclePattern(cid) {
   const c = S.customers.find((x) => x.cid === cid);
   if (!c || c.kind === 'trade' || (c.jobType !== 'engrave' && c.jobType !== 'bespoke')) return;
+  if (c.category === 'necklace' || catOf(c.category).noEngrave) return;
   const ids = CFG.engravePatterns.map((p) => p.id);
   const pool = c.jobType === 'engrave' ? ids : ['none', ...ids];
   const cur = (c.spec && c.spec.pattern) || 'none';
@@ -537,11 +643,14 @@ function tradeUsed(cid, lowball) {
     return;
   }
   const realG = c.fake ? round2(c.grams * 0.5) : c.grams;
+  const meltLoss = CFG.economy.meltLoss || 0;
+  const netG = round2(realG * (1 - meltLoss));
   S.cash -= total;
-  bookBuyQty(realG, total);
+  bookBuyQty(netG, total);
   S.dailyLedger.matCost += total;
-  const fakeMsg = c.fake && !c.checked ? `未验金遇掺铜，实得真金 ${fmt(realG, 2)}g` : '';
-  finishTrade(cid, fakeMsg || `收入旧金 ${fmt(realG, 2)}g`, !c.fake, c.fake && !c.checked ? 'high' : 'low');
+  const fakeMsg = c.fake && !c.checked ? `未验金遇掺铜，真金仅 ${fmt(realG, 2)}g，熔后净得 ${fmt(netG, 2)}g` : '';
+  const normalMsg = meltLoss > 0 ? `收入旧金 ${fmt(realG, 2)}g，熔后净得 ${fmt(netG, 2)}g` : `收入旧金 ${fmt(realG, 2)}g`;
+  finishTrade(cid, fakeMsg || normalMsg, !c.fake, c.fake && !c.checked ? 'high' : 'low');
 }
 
 function assayCustomer(cid) {
@@ -653,7 +762,7 @@ function startShowcaseCraft(catId) {
     category: cat.id, name: `自制备货·${cat.name}`, line: '精工自主备货，完成后上架展柜售卖。', story: '',
     color: 0xd99b26, accent: 0xfef3c7, weight, feed, fee: estFee, baseFee: estFee,
     haggleBonus: 0, S: Math.round(S.goldPrice * e.settleFactor), minScore: 64,
-    spec: { finish: 'mirror', pattern: 'none', category: cat.id, targetReduce: CFG.hammer.TARGET_REDUCE, widthScale: 1.0, label: '展柜招牌现货' },
+    spec: normalizeSpec({ finish: 'mirror', pattern: cat.defaultPattern || 'none', category: cat.id, targetReduce: CFG.hammer.TARGET_REDUCE, widthScale: 1.0, label: cat.outline === 'buddha' ? '佛像浮雕招牌现货' : (cat.outline === 'lock' ? '长命锁招牌现货' : '展柜招牌现货') }, cat.id),
     deposit: 0, buyQty, buyCost, useStock: round2(useStock), consumables, reworks: 0, reworkLossQty: 0, day: S.day, toolFor: null
   };
   craft = new Craft(CFG, { jobType: 'bespoke', category: cat.id, spec: S.active.spec });
@@ -713,7 +822,7 @@ function startActiveJob(o) {
   S.active = {
     cid: o.cid, archetype: o.archetype, jobType, category, name: o.name, line: o.line || '', story: o.story || '',
     color: o.color, accent: o.accent, weight: o.weight, feed, fee: o.fee, baseFee: o.baseFee || o.fee,
-    haggleBonus: o.haggleBonus || 0, S: o.S, minScore: o.minScore || 72, spec: { ...o.spec, category },
+    haggleBonus: o.haggleBonus || 0, S: o.S, minScore: o.minScore || 72, spec: normalizeSpec(o.spec, category),
     deposit, buyQty, buyCost, useStock: round2(useStock), consumables, reworks: 0, reworkLossQty: 0, day: S.day,
     toolFor: null
   };
@@ -722,7 +831,7 @@ function startActiveJob(o) {
   craft.combo = 0; craft.comboBonus = 0; craft.comboBonusGiven = false;
   craftCid = S.active.cid;
   stage = craft.stage || jobMeta.startStage || 'melt';
-  reworks = 0; result = null; live = null; annealHeld = false; shopDrawer = null; lastBurnN = 0; lastComboShown = -1; meltAnimT = 0; weighT = 0;
+  reworks = 0; result = null; live = null; annealHeld = false; shopDrawer = null; lastBurnN = 0; lastComboShown = -1; meltAnimT = 0; weighT = 0; lastStrike = 0; pointer.downAt = 0;
   if (S.tutorialStep < 1 && S.day === 1) S.tutorialStep = 1;
   mode = HANDS_STAGES.includes(stage) ? 'tools' : 'work';
   sfx.click(); save(); render();
@@ -740,8 +849,9 @@ function rebuildCraftFromActive() {
   }
   craftCid = a.cid;
   stage = craft.stage || (CFG.jobTypes[jt] || CFG.jobTypes.bespoke).startStage || 'melt';
+  if (stage === 'engrave' && !craft.hasEngrave()) { stage = 'polish'; craft.stage = 'polish'; }
   if (stage === 'melt' && craft.meltPhase === 'done') stage = 'hammer';
-  reworks = a.reworks || 0; result = null; live = null; annealHeld = false; meltAnimT = 0; weighT = 0;
+  reworks = a.reworks || 0; result = null; live = null; annealHeld = false; meltAnimT = 0; weighT = 0; lastStrike = 0; pointer.downAt = 0;
   lastBurnN = craft.burnCount || 0;
   a.toolFor = null;
 }
@@ -752,7 +862,7 @@ function startCustomerJob(cid) {
 }
 
 function setStage(next) {
-  stage = next; live = null; annealHeld = false; comboT = 0;
+  stage = next; live = null; annealHeld = false; comboT = 0; lastStrike = 0; pointer.downAt = 0; meltAnimT = 0;
   if (HANDS_STAGES.includes(next) && S.active) {
     if (S.active.toolFor === next) { mode = 'work'; render(); }
     else { S.active.toolFor = null; mode = 'tools'; render(); }
@@ -804,10 +914,24 @@ function sellBar(idx) {
 }
 function meltBarToStock(idx) {
   const b = S.bars[idx]; if (!b) return;
-  if (S.stock + b.grams > stockCap() + 0.001) { toast('保险柜容量不足，熔不回这么多金料', 'high'); return; }
+  const meltLoss = CFG.economy.meltLoss || 0;
+  const got = round2(b.grams * (1 - meltLoss));
+  if (S.stock + got > stockCap() + 0.001) { toast('保险柜容量不足，熔不回这么多金料', 'high'); return; }
   S.bars.splice(idx, 1);
-  bookBuyQty(b.grams, Math.round(b.cost || b.grams * S.goldPrice));
+  bookBuyQty(got, Math.round(b.cost || b.grams * S.goldPrice));
   sfx.click(); save(); render();
+  toast(meltLoss > 0 ? `已熔回 ${fmt(got, 2)}g 金料（熔炼损耗 ${Math.round(meltLoss * 100)}%）` : `已熔回 ${fmt(got, 2)}g 金料`, 'low');
+}
+// 回收来的旧首饰/展柜成品可熔回金料，再选品类做二次加工，形成“回收→熔炼→改款→上架”闭环
+function meltShowcaseToStock(idx) {
+  const j = S.showcase[idx]; if (!j) return;
+  const meltLoss = CFG.economy.meltLoss || 0;
+  const got = round2(j.grams * (1 - meltLoss));
+  if (S.stock + got > stockCap() + 0.001) { toast('保险柜容量不足，熔不回这么多金料', 'high'); return; }
+  S.showcase.splice(idx, 1);
+  bookBuyQty(got, Math.round(j.val || j.grams * S.goldPrice * CFG.economy.usedBuyMult));
+  sfx.click(); save(); render();
+  toast(meltLoss > 0 ? `已熔回 ${fmt(got, 2)}g 金料（熔炼损耗 ${Math.round(meltLoss * 100)}%），可重新选品类改款` : `已熔回 ${fmt(got, 2)}g 金料，可重新选品类改款`, 'low');
 }
 function sellShowcase(idx) {
   const j = S.showcase[idx]; if (!j) return;
@@ -956,26 +1080,41 @@ function doRework() {
   if (reworks >= CFG.economy.maxRework) return;
   const worst = craft.worstStage();
   craft.resetAfter(worst);
-  stage = worst; reworks++; result = null; live = null; resetCombo(); lastBurnN = 0; meltAnimT = 0; weighT = 0;
+  stage = worst; reworks++; result = null; live = null; resetCombo(); lastBurnN = 0; meltAnimT = 0; weighT = 0; lastStrike = 0; pointer.downAt = 0;
   const lossQty = S.active.jobType === 'bespoke' ? round2(S.active.weight * CFG.economy.reworkLoss) : 0.08;
-  S.active.reworkLossQty = round2((S.active.reworkLossQty || 0) + lossQty);
+  if (S.active.isShowcaseCraft) {
+    // 自制成品返工直接磨掉克重，避免退火/重抛损耗只扣现金不入账
+    S.active.weight = round2(Math.max(0.5, S.active.weight - lossQty));
+  } else {
+    S.active.reworkLossQty = round2((S.active.reworkLossQty || 0) + lossQty);
+  }
   S.active.reworks = reworks; S.active.toolFor = null;
   save();
   mode = HANDS_STAGES.includes(worst) ? 'tools' : 'work';
   sfx.click(); render();
   const stageLabel = worst === 'bend' ? (craft.catMeta().bendLabel || '塑形') : STAGE_NAME[worst];
   toast('返工抢救：回到「' + stageLabel + '」精修（' + reworks + '/' + CFG.economy.maxRework + '）', 'high');
+  track('rework', { stage: worst, round: reworks, showcase: !!S.active.isShowcaseCraft });
 }
 
 function failOrder() {
   if (!result || !S.active) return;
   const a = S.active; const cat = catOf(a.category);
   if (a.isShowcaseCraft) {
-    const scrapPart = craft.scrapBreakdown(a.weight, a.feed, reworks, true);
-    addScrap(scrapPart);
+    // 自制成品失败：整件回炉，按 remeltLoss 扣火耗后把剩余黄金返还金料库存/金条金豆
+    const lossRate = CFG.economy.remeltLoss || 0.08;
+    const inputG = round2(a.weight || 0);
+    const returnG = round2(inputG * (1 - lossRate));
+    const lossG = round2(inputG - returnG);
+    const ret = returnRemeltGold(returnG);
     const totalLoss = a.buyCost + a.consumables;
-    result.delivered = { failed: true, isShowcaseCraft: true, depositRefund: 0, penalty: 0, scrapPart, cashNet: -totalLoss };
+    result.delivered = {
+      failed: true, isShowcaseCraft: true, depositRefund: 0, penalty: 0,
+      scrapPart: { edge: 0, dust: 0, ash: 0 }, cashNet: -totalLoss,
+      remelt: { inputG, returnG, lossG, lossRate, ...ret }
+    };
     S.active = null; S.activeCraft = null; craftCid = null;
+    track('remelt', { cat: a.category, inputG, returnG, lossG, score: result.finalTotal });
     save(); mode = 'done'; sfx.click(); render();
     return;
   }
@@ -996,6 +1135,8 @@ function failOrder() {
   selectedCid = null;
   deliveredCust = { cid: a.cid, color: a.color || 0x993d3d, accent: a.accent || 0xe2e8f0, kind: 'job' };
   S.active = null; S.activeCraft = null; craftCid = null;
+  if (S.cash < 0) openAssetPromptIfNegative(false);
+  track('order_fail', { jobType: a.jobType, cat: a.category, score: result.finalTotal, penalty });
   save(); mode = 'done'; sfx.click(); render();
 }
 
@@ -1034,6 +1175,7 @@ function deliver() {
     };
     S.active = null; S.activeCraft = null; craftCid = null;
     checkBoutique();
+    track('showcase_done', { cat: cat.id, score: totalScore, price: showPrice });
     save(); mode = 'done'; sfx.chime(true); haptic(24); render();
     return;
   }
@@ -1098,6 +1240,7 @@ function deliver() {
     labor, total, deposit: a.deposit, balance, reworkLossQty, reworkLoss, coef, scrapPart,
     cashNet: balance - a.buyCost - a.consumables, workName, streakMsg, shownText
   };
+  track('deliver', { jobType, cat: a.category, score: totalScore, cashNet: result.delivered.cashNet });
   S.gallery.unshift({ day: S.day, name: `${a.name}·${workName}`, category: cat.id, weight: a.weight, score: totalScore, tier: result.tier.name, finish: a.spec.label, cashNet: result.delivered.cashNet });
   if (S.gallery.length > 20) S.gallery.length = 20;
   deliveredCust = { cid: a.cid, color: a.color || 0x3b5998, accent: a.accent || 0xe2e8f0, kind: 'job' };
@@ -1125,14 +1268,14 @@ function takeLoan(amount, fromPrompt = false) {
   S.dailyLedger.loanIn = (S.dailyLedger.loanIn || 0) + amount;
   sfx.chime(true); save();
   toast(`已借款 ${fmt(amount)} 币（${CFG.loan.days} 天内还清）`, 'medium');
-  if (fromPrompt) { S.pendingLoanPrompt = false; finalizeDay(pendingRent); }
+  if (fromPrompt) { S.pendingLoanPrompt = false; finalizeDay(S.pendingRent || 0); }
   else render();
   return true;
 }
 function repayLoan() {
   if (!S.loan) return;
   const due = loanDue();
-  const totalAvail = Math.round(S.cash + liquidAssets());
+  const totalAvail = totalAssets();
   if (S.cash < due && totalAvail < due) {
     toast(`现金与资产合计 ${fmt(totalAvail)} 币，不足以结清 ${fmt(due)} 币`, 'high');
     return;
@@ -1169,13 +1312,11 @@ function pickNextEvent() {
 }
 
 function nextDay() {
-  if (S.bankrupt) return;
+  if (S.bankrupt || S.pendingLoanPrompt || S.pendingAssetPrompt || S.lastReport) return;
   if (S.active) { toast('还有进行中的订单未完成，请先「继续」交付', 'high'); return; }
-  let rent = 0;
-  if (!S.pendingLoanPrompt) {
-    rent = dailyRent();
-    S.cash -= rent;
-  } else rent = pendingRent;
+  const rent = dailyRent();
+  S.cash -= rent;
+  S.pendingRent = rent;
   // 贷款到期：先尝试自动变卖资产结清；只有资产也不够还时才破产收店
   if (S.loan && S.day >= S.loan.borrowDay + CFG.loan.days) {
     const due = loanDue();
@@ -1194,9 +1335,15 @@ function nextDay() {
       S.loan = null; S.bankrupt = 'loan'; saveNow(); render(); return;
     }
   }
-  // 现金 ≤0 且资产 = 0 → 高利贷提示
+  // 现金为负：总资产 = 现金 + 金料/金条金豆/废料/展柜首饰 × 今日金价
+  // 总资产 < 0 强制破产；否则提示是否变卖资产补足现金
+  if (S.cash < 0) {
+    if (totalAssets() < 0) { S.bankrupt = 'cash'; saveNow(); render(); return; }
+    openAssetPromptIfNegative(true); saveNow(); render(); return;
+  }
+  // 现金为 0 且没有任何可变卖资产 → 高利贷周转提示
   if (S.cash <= 0 && liquidAssets() <= 0 && !S.loan) {
-    S.pendingLoanPrompt = true; pendingRent = rent; saveNow(); render(); return;
+    S.pendingLoanPrompt = true; saveNow(); render(); return;
   }
   finalizeDay(rent);
 }
@@ -1225,7 +1372,7 @@ function finalizeDay(rent) {
     day: S.day, ordersDone: led.ordersDone, ordersFailed: led.ordersFailed,
     grossRev, matCost: led.matCost, penaltyOut: led.penaltyOut, depositOut, rent, netProfit,
     loanOut: led.loanOut || 0, loanIn: led.loanIn || 0,
-    lowCashWarn: S.cash < 0 && liquidAssets() <= 0,
+    lowCashWarn: S.cash < 0,
     nextEventId: ev.id, weekly
   };
 
@@ -1264,13 +1411,18 @@ function chooseEvent(idx) {
   if (apply.recPenalty) mod.recPenalty = apply.recPenalty;
   if (apply.neutralOnly) mod.neutralOnly = true;
   S.dayMods = mod;
-  sfx.click(); save(); render();
+  sfx.click(); save();
+  if (S.cash < 0) {
+    openAssetPromptIfNegative(false);
+    saveNow(); render(); return;
+  }
+  render();
 }
 
 function restartGame() {
-  try { localStorage.removeItem(SAVE_KEY); for (const k of LEGACY_KEYS) localStorage.removeItem(k); } catch (e) {}
-  S = freshState();
-  lastCashShown = S.cash;
+  try { for (const k of [SAVE_KEY, ...LEGACY_KEYS]) jjStorage.remove(k); } catch (e) {}
+  track('restart');
+  S = freshState(); assetSkipDay = -1; lastCashShown = S.cash;
   craft = new Craft(CFG); craftCid = null; reworks = 0; stage = 'melt'; meltAnimT = 0;
   shopDrawer = null; selectedCid = null; result = null; mode = 'shop';
   saveNow(); render();
@@ -1309,9 +1461,20 @@ function render() {
   const hud = $('hud');
   p.style.paddingTop = '';
   hudCache.dock = ''; hudCache.extra = '';
+  { const wd = $('workDock'); if (wd) wd.innerHTML = ''; const he = $('hudExtra'); if (he) { he.innerHTML = ''; he.style.display = 'none'; } }
   if (S.bankrupt) {
     p.className = 'panel shopOverlay';
     p.innerHTML = bankruptModalHTML();
+    hud.classList.add('hidden'); return;
+  }
+  // 经营中现金一旦透支：立即弹出资产变卖/破产提示，不再拖到打烊结算才暴露
+  if (mode === 'shop' && S.cash < 0 && assetSkipDay !== S.day && !S.pendingAssetPrompt && !S.lastReport && !S.pendingLoanPrompt && S.eventChoice !== null) {
+    if (totalAssets() < 0) { S.bankrupt = 'cash'; saveNow(); }
+    else { S.pendingAssetPrompt = true; S.pendingAssetFinalize = false; S.pendingAssetShort = Math.abs(Math.round(S.cash)); }
+  }
+  if (S.pendingAssetPrompt) {
+    p.className = 'panel shopOverlay';
+    p.innerHTML = assetPromptHTML();
     hud.classList.add('hidden'); return;
   }
   if (mode === 'shop') {
@@ -1375,7 +1538,7 @@ function jobCardHTML(c) {
   const feed = feedOf(c.weight, c.jobType);
   const pen = calcPenalty(c);
   const curPat = CFG.engravePatterns.find((p) => p.id === (c.spec && c.spec.pattern));
-  const canCycle = c.jobType === 'engrave' || c.jobType === 'bespoke';
+  const canCycle = (c.jobType === 'engrave' || c.jobType === 'bespoke') && !(cat && cat.noEngrave);
   const say = c.say || c.line;
   const feedLabel = c.jobType === 'bespoke' ? `投料 ${fmt(feed, 1)}g` : (feed > 0 ? `补料 ${fmt(feed, 1)}g` : '自带金料');
   return `
@@ -1464,6 +1627,7 @@ function tradeCardHTML(c) {
     <div class="custLineBox">${say}</div>
     ${statusHint}
     <div class="orderFinanceRow">${finCells}</div>
+    <div class="tradeBalanceNote">当前资金 <b>${fmt(S.cash)} 币</b> · 金料 <b>${fmt(S.stock, 1)}g</b></div>
     <div class="bubbleActs">${acts}</div>
   </div>`;
 }
@@ -1502,6 +1666,7 @@ function shopHTML() {
       <span class="hotCatTag">今日流行：${catOf(S.hotCat).name} · 小费+10%</span>
       ${S.boutiqueUnlocked ? `<span class="boutiqueTag">★ 精品店 +3%</span>` : ''}
     </div>
+    ${tutorialTip() ? `<div class="tutBanner">💡 ${tutorialTip()}</div>` : ''}
   </div>
   <div class="shopStageDock">
     ${queueHtml}
@@ -1569,7 +1734,7 @@ function drawerHTML() {
       else {
         const gain = Math.round(b.grams * S.goldPrice * e.sellBack);
         const retail = Math.round(b.grams * S.goldPrice * e.barSellMult);
-        barSlots.push(`<div class="showSlot"><b><span class="barIcon ${(b.kind === 'bean' || b.grams <= 1) ? 'bean' : ''}"></span>${fmt(b.grams, 0)}g ${(b.kind === 'bean' || b.grams <= 1) ? '金豆' : '金条'}</b><span>回收 ${fmt(gain)} · 零售 ${fmt(retail)}</span><div class="acts"><button data-act="sellBar" data-idx="${i}">变现 +${fmt(gain)}</button><button data-act="meltBar" data-idx="${i}">熔回金料</button></div></div>`);
+        barSlots.push(`<div class="showSlot"><b><span class="barIcon ${(b.kind === 'bean' || b.grams <= 1) ? 'bean' : ''}"></span>${fmt(b.grams, 0)}g ${(b.kind === 'bean' || b.grams <= 1) ? '金豆' : '金条'}</b><span>回收 ${fmt(gain)} · 零售 ${fmt(retail)}</span><div class="acts"><button data-act="sellBar" data-idx="${i}">变现 +${fmt(gain)}</button><button data-act="meltBar" data-idx="${i}">熔回金料${CFG.economy.meltLoss ? '(-' + Math.round(CFG.economy.meltLoss * 100) + '%)' : ''}</button></div></div>`);
       }
     }
     const showSlots = [];
@@ -1579,7 +1744,7 @@ function drawerHTML() {
       else {
         const gain = Math.round(j.val * e.showBuyMult);
         const retail = Math.round(j.val * e.showSellMult);
-        showSlots.push(`<div class="showSlot"><b>【${j.name}】</b><span>${j.catName} ${fmt(j.grams, 0)}g · 标价 ${fmt(j.price || retail)}</span><div class="acts"><button data-act="sellShowcase" data-idx="${i}">变现 +${fmt(gain)}</button></div></div>`);
+        showSlots.push(`<div class="showSlot"><b>【${j.name}】</b><span>${j.catName} ${fmt(j.grams, 0)}g · 标价 ${fmt(j.price || retail)}</span><div class="acts"><button data-act="sellShowcase" data-idx="${i}">变现 +${fmt(gain)}</button><button data-act="meltShowcase" data-idx="${i}">熔回金料${CFG.economy.meltLoss ? '(-' + Math.round(CFG.economy.meltLoss * 100) + '%)' : ''}</button></div></div>`);
       }
     }
     const selfCraftBtns = Object.values(CFG.categories).map((c) => {
@@ -1612,7 +1777,7 @@ function drawerHTML() {
     </div>
     ${S.loan ? `<div class="warnBox" style="margin-top:10px">本金 ${fmt(S.loan.principal)} 币 · 已借 ${days} 天 · 应还本息 <b>${fmt(loanDue())}</b> 币 · 剩 ${loanDaysLeft()} 天</div>
       <div class="actions" style="margin-top:10px"><button class="primary" data-act="repayLoan">一次结清 −${fmt(loanDue())}</button></div>` : `<div class="loanTiers">${tierCards}</div>`}
-    <div class="note">仅限同时借一笔；第 7 天日结前未还清将自动变卖资产结清，仍不足则收店。</div>`;
+    <div class="note">仅限同时借一笔；借款后第 7 天打烊结算时自动扣除本息，现金不足会自动变卖资产，仍不足则收店。</div>`;
   } else {
     title = `作品收藏册（${S.worksLog.length} 件 / 累计 ${S.ordersDoneTotal} 单）`;
     const works = S.worksLog.length ? S.worksLog.map((w) => `<div class="showSlot"><b>【${w.name}】</b><span>第 ${w.day} 日 · ${w.cat} · ${w.tier} ${w.score} 分</span></div>`).join('') : '<div class="note">暂无交付作品。</div>';
@@ -1623,7 +1788,8 @@ function drawerHTML() {
     </div>
     <div class="note" style="margin-top:6px">${S.boutiqueUnlocked ? '★ 精品店已解锁：工费永久 +3%，每日首位必为加工单。' : `集齐 ${reqCats} 种首饰与 3 根金条可解锁「精品店」（工费 +3%）。`}</div>
     <div class="colTitle" style="margin-top:12px">作品记录</div>
-    <div class="showGrid">${works}</div>`;
+    <div class="showGrid">${works}</div>
+    <div class="complianceFoot">适度游戏益脑，沉迷游戏伤身 · 本作为虚拟经营模拟，游戏内黄金/货币均为虚拟道具，不支持现实兑换</div>`;
   }
   return `
   <div class="drawerMask" data-act="closeDrawer">
@@ -1736,6 +1902,31 @@ function bankruptModalHTML() {
   </div>`;
 }
 
+function assetPromptHTML() {
+  const scTot = totalScrap();
+  const barG = (S.bars || []).reduce((a, b) => a + (b.grams || 0), 0);
+  const showG = (S.showcase || []).reduce((a, j) => a + (j.grams || 0), 0);
+  const short = Math.max(0, -Math.round(S.cash));
+  const sellable = Math.min(liquidAssets(), short);
+  return `
+  <div class="modalMask"><div class="modalBox">
+    <h2>现金为负 · 是否变卖资产？</h2>
+    <div class="sub">当前现金 <b class="dangerText">${fmt(S.cash)} 币</b> · 总资产 <b>${fmt(totalAssets())} 币</b></div>
+    <table class="tbl">
+      <tr><td>金料 ${fmt(S.stock || 0, 2)}g</td><td>${fmt(Math.round((S.stock || 0) * S.goldPrice))} 币</td></tr>
+      <tr><td>金条/金豆 ${fmt(barG, 2)}g</td><td>${fmt(Math.round(barG * S.goldPrice))} 币</td></tr>
+      <tr><td>废料 ${fmt(scTot, 2)}g</td><td>${fmt(Math.round(scTot * S.goldPrice))} 币</td></tr>
+      <tr><td>展柜首饰 ${fmt(showG, 2)}g</td><td>${fmt(Math.round(showG * S.goldPrice))} 币</td></tr>
+      <tr class="total"><td>合计（按今日金价 ${S.goldPrice} 币/g）</td><td>${fmt(totalAssets())} 币</td></tr>
+    </table>
+    <div class="note">不变卖也可继续营业，但现金为负期间无法收货买料；总资产小于 0 将强制破产收店。</div>
+    <div class="actions">
+      <button class="primary" data-act="assetPromptSell" ${sellable > 0 ? '' : 'disabled'}>变卖资产补足（+${fmt(sellable)} 币）</button>
+      <button class="ghostBtn" data-act="assetPromptSkip">暂不变卖</button>
+    </div>
+  </div></div>`;
+}
+
 function loanPromptHTML() {
   const tiers = CFG.loan.tiers.map((amt) => {
     const due7 = Math.round(amt * (1 + CFG.loan.dailyRate * CFG.loan.days));
@@ -1753,7 +1944,7 @@ function loanPromptHTML() {
     <div class="actions" style="margin-top:10px">
       <button class="declineBtn" data-act="promptDecline">不借，破产重开</button>
     </div>
-    <div class="note">借了之后可随时一次结清；第 7 天日结前还不清，高利贷收店。</div>
+    <div class="note">借了之后可随时一次结清；第 7 天打烊结算时自动扣款，现金不足会变卖资产，仍不足则高利贷收店。</div>
   </div></div>`;
 }
 
@@ -1814,7 +2005,7 @@ function resultHTML() {
   let settleRows = '';
   if (a.isShowcaseCraft) {
     settleRows = low
-      ? `<div class="reportRow"><span class="rLabel">处理方式</span><b class="rVal dangerText">未达标，边角与金粉入回收仓</b></div>`
+      ? `<div class="reportRow"><span class="rLabel">失败回炉预估</span><b class="rVal dangerText">扣火耗 ${Math.round((CFG.economy.remeltLoss || 0.08) * 100)}%，返 ${fmt((a.weight || 0) * (1 - (CFG.economy.remeltLoss || 0.08)), 2)}g 金料</b></div>`
       : `<div class="reportRow isHighlight"><span class="rLabel">预计展柜标价</span><b class="rVal okText">${fmt(estShowPrice)} 币</b></div>`;
   } else if (low) {
     settleRows = `<div class="reportRow"><span class="rLabel">违约赔偿预估</span><b class="rVal dangerText">退定金 + 赔付 ${fmt(pen)} 币</b></div>`;
@@ -1842,8 +2033,9 @@ function resultHTML() {
     <div class="inspectBars">${barsHtml}</div>
     <div class="reportList">
       <div class="reportRow"><span class="rLabel">成色规格</span><b class="rVal">${specText}</b></div>
-      <div class="reportRow"><span class="rLabel">产生磨损材料</span><b class="rVal">${fmt(scSum, 2)} g</b></div>
+      ${a.isShowcaseCraft && low ? '' : `<div class="reportRow"><span class="rLabel">产生磨损材料</span><b class="rVal">${fmt(scSum, 2)} g</b></div>`}
       ${settleRows}
+      ${canRework ? `<div class="reportRow isSub"><span class="rLabel">返工规则</span><span class="rVal">回最差「${STAGE_NAME[craft.worstStage()]}」，损耗 ${Math.round(CFG.economy.reworkLoss * 100)}%${a.isShowcaseCraft ? '克重' : '现金折抵'}</span></div>` : ''}
     </div>
     ${a.isShowcaseCraft ? '' : `<div class="custQuoteLine">客户心声：“${low ? rnd(em.low || ['这做工……']) : rnd(em.high || ['很满意！'])}”</div>`}
     <div class="actions">${btns}</div>
@@ -1856,16 +2048,21 @@ function doneHTML() {
     return `
     <div class="card sideCard inspectCard">
       <h2>${d.isShowcaseCraft ? '自制作品报废回炉' : '订单违约退单'}</h2>
-      <div class="sub">${d.isShowcaseCraft ? '品相未达入柜要求，已拆解入回收仓' : '未满足品相要求，已退定金并赔付'}</div>
+      <div class="sub">${d.isShowcaseCraft ? '品相未达入柜要求，整件已回炉熔回金料' : '未满足品相要求，已退定金并赔付'}</div>
       <div class="inspectScoreRow">
         <div class="scoreBig dangerText">${fmt(result.finalTotal, 1)}<small>分</small></div>
         <span class="tierPill isLow">${d.isShowcaseCraft ? '报废回炉' : '违约退单'}</span>
       </div>
       <div class="reportList">
+        ${d.isShowcaseCraft && d.remelt ? `
+        <div class="reportRow"><span class="rLabel">回炉投入</span><b class="rVal">${fmt(d.remelt.inputG, 2)} g</b></div>
+        <div class="reportRow"><span class="rLabel">熔炼火耗（${Math.round(d.remelt.lossRate * 100)}%）</span><b class="rVal dangerText">−${fmt(d.remelt.lossG, 2)} g</b></div>
+        <div class="reportRow isSub"><span class="rLabel">返还金料</span><span class="rVal">${fmt(d.remelt.returnG, 2)} g → 金料 ${fmt(d.remelt.toStock, 2)}g${d.remelt.bars ? ` · 金条 ${d.remelt.bars} 根` : ''}${d.remelt.beans ? ` · 金豆 ${d.remelt.beans} 颗` : ''}${d.remelt.cashGain ? ` · 展柜满折现 +${fmt(d.remelt.cashGain)} 币` : ''}${d.remelt.remainder > 0.001 ? ` · 余料 ${fmt(d.remelt.remainder, 2)}g 入边角仓` : ''}</span></div>
+        <div class="reportRow isHighlight"><span class="rLabel">本次现金投入</span><b class="rVal dangerText">${d.remelt.cashGain ? `−${fmt(d.cashNet - d.remelt.cashGain)} 币` : `${fmt(d.cashNet)} 币`}</b></div>` : `
         ${d.isShowcaseCraft ? '' : `<div class="reportRow"><span class="rLabel">退还定金</span><b class="rVal">−${fmt(d.depositRefund)} 币</b></div>
         <div class="reportRow"><span class="rLabel">违约赔付金</span><b class="rVal dangerText">−${fmt(d.penalty)} 币</b></div>`}
         <div class="reportRow isSub"><span class="rLabel">磨损废料挽回</span><span class="rVal">边角 ${fmt(d.scrapPart.edge, 2)}g / 粉 ${fmt(d.scrapPart.dust, 2)}g / 灰 ${fmt(d.scrapPart.ash, 2)}g</span></div>
-        <div class="reportRow isHighlight"><span class="rLabel">本单料耗净亏</span><b class="rVal dangerText">${fmt(d.cashNet)} 币</b></div>
+        <div class="reportRow isHighlight"><span class="rLabel">本单料耗净亏</span><b class="rVal dangerText">${fmt(d.cashNet)} 币</b></div>`}
       </div>
       <div class="actions"><button class="primary" data-act="shop">回到门店前台</button></div>
     </div>`;
@@ -1937,63 +2134,71 @@ function updateHud(now) {
 
   if (stage === 'melt') {
     if (craft.meltPhase === 'heat') {
-      title = `工序 1/${bespokeTotal} · 熔金（${cat.name}）`;
-      tip = '火枪扫过坩埚，保持 860–1015°C 温控带；覆盖 ≥90% 可浇铸';
+      title = `1/${bespokeTotal} · 熔金·加热`;
+      tip = '拖火枪均温 860–1015°C';
       prog = mm.coverage; ready = mm.ready;
-      vals = '均温 ' + Math.round(mm.tAvg) + '°C · 覆盖 ' + Math.round(mm.coverage * 100) + '% · 均匀 ' + Math.round(mm.even * 100);
+      vals = `温${Math.round(mm.tAvg)}° · 覆${Math.round(mm.coverage * 100)}% · 匀${Math.round(mm.even * 100)}`;
       const tPos = clamp((mm.tMax - 25) / 1155, 0, 1) * 100;
       gaugeHtml = `<div class="tempBar"><div class="tempBand"></div><div class="tempDanger"></div><i class="tempNeedle" style="left:${tPos.toFixed(1)}%"></i></div>`;
-      if (mm.warn > 0.35) warnTxt = '局部即将过热，请快速移动火枪！';
-      dockHtml = ready ? `<button class="primary" data-act="next">浇铸入模（熔金 ${Math.round(mm.score)} 分）</button>` : `<span class="comboBadge">连击 ${craft.combo || 0}/3</span>`;
+      if (mm.warn > 0.35) warnTxt = '局部过热！快速移动火枪';
+      dockHtml = ready ? `<button class="primary" data-act="next">浇铸入模（火候 ${Math.round(mm.score)}）</button>` : `<span class="comboBadge">连击 ${craft.combo || 0}/3</span>`;
     } else if (craft.meltPhase === 'cast') {
-      title = `工序 1/${bespokeTotal} · 浇铸入模`;
-      tip = '高温金水倾倒入右前条模凹槽，随后钳起进入左侧冷水盆淬火…';
-      prog = 1; vals = '金水温度 ' + Math.round(mm.tMax) + '°C · 正在充模';
-      dockHtml = `<span class="autoNote">正在浇铸成条…</span>`;
+      const cm = craft.castMetrics();
+      const flowPct = Math.round((craft.castTilt || 0) * 100);
+      title = `1/${bespokeTotal} · 熔金·浇铸`;
+      tip = cm.ready ? '模槽已满，收枪冷却…' : '按住下拖倾斜·左右扫满模槽';
+      prog = cm.cover; ready = cm.ready;
+      vals = `充${Math.round(cm.cover * 100)}% · 稳${Math.round(cm.smooth * 100)} · 流${flowPct}%`;
+      if (cm.smooth < 0.55 && flowPct > 0) warnTxt = '流速过猛！稍微抬松手势';
+      dockHtml = '';
     } else {
-      title = `工序 1/${bespokeTotal} · 过水淬火冷却`;
-      tip = '铸条浸入冷水盆降温定型，即将进入锻打垫…';
-      prog = 1; vals = '熔金得分 ' + Math.round(mm.score) + ' · 水冷定型中';
+      const castS = mm.castScore != null ? Math.round(mm.castScore) : null;
+      title = `1/${bespokeTotal} · 熔金·淬火`;
+      tip = '铸条浸水定型，即将进入锻打台…';
+      prog = 1; vals = `熔金 ${Math.round(mm.score)}${castS != null ? ' (火' + Math.round(mm.heatScore || 0) + '·铸' + castS + ')' : ''}`;
       dockHtml = `<span class="autoNote">滋滋过水降温中…</span>`;
     }
   } else if (stage === 'hammer') {
-    title = jt === 'repair' ? `工序 1/3 · 锻打整形（${cat.name}）` : `工序 2/${bespokeTotal} · 锻打（${cat.name}）`;
-    tip = '按住拖过金坯连续快敲（暖铜偏厚、亮金达标）；停手半秒自动退火';
+    title = jt === 'repair' ? `1/3 · 锻打整形` : `2/${bespokeTotal} · 锻打`;
+    tip = '轻点轻击 · 按住重击 · 松手退火';
     prog = hm.progress; ready = hm.ready;
-    vals = '进度 ' + Math.round(hm.progress * 100) + '% · 均匀 ' + Math.round(hm.unif * 100) + ' · 平整 ' + Math.round(hm.flat * 100) + ' · 连击 ' + (craft.combo || 0) + '/3';
-    if (hm.hardness > 0.65) warnTxt = '加工硬化偏高，松手半秒或按住退火';
-    dockHtml = `<button data-act="toggleHeat">${craft.showHeatmap !== false ? '厚度指引：开' : '厚度指引：关'}</button>
+    const heavyFlashed = performance.now() - hammerHeavyFlash < 180;
+    vals = `进${Math.round(hm.progress * 100)}% · 匀${Math.round(hm.unif * 100)} · 平${Math.round(hm.flat * 100)} · 节${Math.round((hm.rhythm || 0) * 100)}${heavyFlashed ? ' 重' : ''}`;
+    if (hm.hardness > 0.65) warnTxt = '硬化偏高：松手或按住退火';
+    dockHtml = `<button data-act="toggleHeat">${craft.showHeatmap !== false ? '厚度:开' : '厚度:关'}</button>
       <button data-act="annealBtn">按住退火</button>
-      ${ready ? `<button class="primary" data-act="next">完成锻打 → ${bendName}</button>` : ''}`;
+      ${ready ? `<button class="primary" data-act="next">完成→${bendName}</button>` : ''}`;
   } else if (stage === 'bend') {
     const hasEg = craft.hasEngrave();
-    title = jt === 'repair' ? `工序 2/3 · ${bendName}（${cat.name}）` : `工序 3/${bespokeTotal} · ${bendName}（${cat.name}）`;
-    tip = craft.bendDone ? (hasEg ? '塑形装扣完成，即将进入微雕台…' : '塑形装扣完成，即将进入抛光台…')
-      : (isFlatShape ? `在金坯表面划圈或左右滑动，完成${cat.name}${bendName}` : `沿发光圆环拖动，迅速完成${cat.name}${bendName}`);
+    title = jt === 'repair' ? `2/3 · ${bendName} ${cat.name}` : `3/${bespokeTotal} · ${bendName} ${cat.name}`;
+    tip = craft.bendDone ? (hasEg ? '塑形完成，即将进入微雕…' : '塑形完成，即将进入抛光…')
+      : (isFlatShape ? `在金坯表面划圈或左右滑动完成${bendName}` : `沿发光圆环拖动完成${bendName}`);
     prog = craft.bendProgress; ready = craft.bendDone;
-    vals = `${bendName} ` + Math.round(craft.bendProgress * 100) + '%';
+    vals = `${bendName} ${Math.round(craft.bendProgress * 100)}%`;
     dockHtml = `<span class="autoNote">${craft.bendDone ? '塑形完成' : (isFlatShape ? '划圈或滑动塑形' : '沿圆弧快速滑动')}</span>`;
   } else if (stage === 'engrave') {
-    title = jt === 'engrave' ? `精雕铭刻 · ${patName}` : `工序 4/${bespokeTotal} · 精雕「${patName}」`;
-    tip = '按住高频微雕笔沿青蓝纹样轮廓缓慢走笔描刻；完成后立体浮雕即现';
+    title = jt === 'engrave' ? `精雕铭刻 · ${patName}` : `4/${bespokeTotal} · 精雕`;
+    tip = '按住沿亮色纹路走笔，偏离留划痕';
     prog = em.coverage; ready = em.ready;
-    vals = '纹样覆盖 ' + Math.round(em.coverage * 100) + '% · 精雕分 ' + Math.round(em.score) + ' · 连击 ' + (craft.combo || 0) + '/3';
-    dockHtml = ready ? `<button class="primary" data-act="next">${jt === 'engrave' ? '成品复称装盒' : '进入抛光焕亮'}（精雕 ${Math.round(em.score)}）</button>`
-      : `<span class="autoNote">目标：沿青蓝线迹描刻 ≥ 84%</span>`;
+    vals = `纹 ${Math.round(em.coverage * 100)}% · 分${Math.round(em.score)} · 瑕${Math.round((em.defect || 0) * 100)}%`;
+    if ((em.defect || 0) > 0.05) warnTxt = '走笔偏离纹样，已留下划痕！';
+    dockHtml = ready ? `<button class="primary" data-act="next">${jt === 'engrave' ? '装盒' : '抛光'} ${Math.round(em.score)}</button>`
+      : '';
   } else if (stage === 'polish') {
-    title = jt === 'refurb' ? `翻新快修 · ${pm.phase}` : (jt === 'repair' ? `工序 3/3 · ${pm.phase}` : `工序 ${bespokeTotal}/${bespokeTotal} · ${pm.phase}`);
-    tip = '按住电动抛光笔沿暗哑氧化环面快速扫磨；达 88% 即可进入复称装盒';
+    title = jt === 'refurb' ? `翻新 · ${pm.phase}` : (jt === 'repair' ? `3/3 · ${pm.phase}` : `${bespokeTotal}/${bespokeTotal} · 抛光`);
+    tip = '按住沿氧化环面扫磨，打圈防烧糊';
     prog = pm.uiCov; ready = pm.ready;
-    vals = '覆盖 ' + Math.round(pm.uiCov * 100) + '% · 光泽 ' + Math.round(pm.score) + ' · 烧糊 ' + pm.burnCount + ' · 连击 ' + (craft.combo || 0) + '/3';
-    if (pm.warn > 0.35) warnTxt = '局部发烫，请快速滑动抛光笔！';
-    dockHtml = ready ? `<button class="primary" data-act="next">成品复称装盒（光泽 ${Math.round(pm.score)}）</button>` : `<span class="autoNote">目标：抛光覆盖 ≥ 88%</span>`;
+    vals = `覆${Math.round(pm.uiCov * 100)}% · 泽${Math.round(pm.score)} · 烧${pm.burnCount}`;
+    if (pm.warn > 0.35) warnTxt = '局部发烫！快速滑动抛光笔';
+    dockHtml = ready ? `<button class="primary" data-act="next">复称装盒 ${Math.round(pm.score)}</button>` : '';
   } else {
     const a = S.active || {};
     const doneW = Math.min(1, weighT / WEIGH_DUR) * (a.weight || 0);
+    const shownW = (craft.weighValue != null) ? craft.weighValue : doneW;
     title = '自动 · 电子秤复称';
     tip = '电子秤校验成品克重后立即装入天鹅绒首饰盒…';
     prog = Math.min(1, weighT / WEIGH_DUR); ready = weighT >= WEIGH_DUR;
-    vals = '复称 ' + fmt(doneW, 2) + ' g / 额定 ' + fmt(a.weight || 0, 2) + ' g';
+    vals = '复称 ' + fmt(shownW, 2) + ' g / 额定 ' + fmt(a.weight || 0, 2) + ' g';
     dockHtml = `<span class="autoNote">自动复称校验中…</span>`;
   }
   if (dock && hudCache.dock !== dockHtml) { hudCache.dock = dockHtml; dock.innerHTML = dockHtml; }
@@ -2001,7 +2206,10 @@ function updateHud(now) {
   const w = clamp(prog, 0, 1) * 100;
   if (hudCache.bar !== w.toFixed(1)) { hudCache.bar = w.toFixed(1); $('gBar').style.width = hudCache.bar + '%'; $('gBar').style.background = warnTxt ? 'var(--danger)' : (ready ? 'var(--ok)' : 'var(--gold)'); }
   const extra = $('hudExtra');
-  if (extra && hudCache.extra !== gaugeHtml) { hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml; }
+  if (extra && hudCache.extra !== gaugeHtml) {
+    hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml;
+    extra.style.display = gaugeHtml ? '' : 'none';
+  }
 }
 
 function syncRecoveryTop() {
@@ -2062,13 +2270,24 @@ function updateRecoveryHud(now) {
   const w = clamp(prog, 0, 1) * 100;
   if (hudCache.bar !== w.toFixed(1)) { hudCache.bar = w.toFixed(1); $('gBar').style.width = hudCache.bar + '%'; $('gBar').style.background = prog >= 0.99 ? 'var(--ok)' : 'var(--gold)'; }
   const extra = $('hudExtra');
-  if (extra && hudCache.extra !== gaugeHtml) { hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml; }
+  if (extra && hudCache.extra !== gaugeHtml) {
+    hudCache.extra = gaugeHtml; extra.innerHTML = gaugeHtml;
+    extra.style.display = gaugeHtml ? '' : 'none';
+  }
   syncRecoveryTop();
 }
 
 // ================= 输入与主循环 =================
 function setPointer(e) {
   pointer.cx = e.clientX; pointer.cy = e.clientY;
+  const el = $('stage');
+  if (el) {
+    const rc = el.getBoundingClientRect();
+    if (rc.width > 0 && rc.height > 0) {
+      pointer.nx = clamp((e.clientX - rc.left) / rc.width, 0, 1);
+      pointer.ny = clamp((e.clientY - rc.top) / rc.height, 0, 1);
+    }
+  }
   const p = scene ? scene.pick(e.clientX, e.clientY, stage, mode, rec.method, rec.stage) : null;
   if (p) {
     pointer.u = p.u; pointer.v = p.v; pointer.px = p.px; pointer.py = p.py; pointer.pz = p.pz;
@@ -2076,15 +2295,21 @@ function setPointer(e) {
     pointer.pickKind = p.kind || null; pointer.pickId = p.id || null;
   } else { pointer.u = null; pointer.v = null; pointer.trayIdx = -1; pointer.pickKind = null; pointer.pickId = null; }
 }
-function doStrike(now) {
+function doStrike(now, power = 0.55) {
   if (pointer.u == null || mode !== 'work') return;
-  if (now - lastStrike < CFG.hammer.COOLDOWN * 1000) return;
-  craft.hammerStrike(pointer.u, pointer.v);
-  if (scene && scene.strike) scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz });
-  sfx.hammer(); haptic(14);
+  const pw = clamp(power, 0.35, 1.1);
+  const heavy = pw >= 0.8;
+  const minGap = heavy ? CFG.hammer.COOLDOWN * 1000 : CFG.hammer.COOLDOWN * 1000 * 0.8;
+  if (now - lastStrike < minGap) return;
+  const gapSec = lastStrike > 0 ? (now - lastStrike) / 1000 : null;
+  const r = craft.hammerStrike(pointer.u, pointer.v, pw, gapSec);
+  if (scene && scene.strike) scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw);
+  sfx.hammer(); haptic(heavy ? 22 : 10);
   if (craft.hardness > 0.92) resetCombo(); else bumpCombo();
   lastStrike = now;
+  if (r && r.heavy) hammerHeavyFlash = performance.now();
 }
+let hammerHeavyFlash = 0;
 
 let lastT = 0, bendPrevAngle = null;
 function frame(now) {
@@ -2113,11 +2338,24 @@ function frame(now) {
             craft.melt(st, pointer.u, pointer.v, ptrDown);
             rem -= st;
           }
+        } else if (craft.meltPhase === 'cast') {
+          // 浇铸：按住后指针纵向位置控制坩埚倾斜/流速，横向位置对准模槽
+          const castDown = pointer.down && pointer.nx != null;
+          const tilt = castDown ? clamp((pointer.ny - 0.20) / 0.52, 0, 1) : 0;
+          let rem = rawDt;
+          while (rem > 1e-4) {
+            const st = Math.min(0.05, rem);
+            craft.castPour(st, pointer.nx, tilt, castDown);
+            rem -= st;
+          }
+          meltAnimT += rawDt;
+          const cm = craft.castMetrics();
+          if (cm.ready && craft.castSettle > 0.28) {
+            craft.coolMelt(); meltAnimT = 0; haptic(14); updateHud(now + 1000);
+          }
         } else {
           meltAnimT += rawDt;
-          if (craft.meltPhase === 'cast' && meltAnimT >= 1.45) {
-            craft.coolMelt(); haptic(14); updateHud(now + 1000);
-          } else if (craft.meltPhase === 'done' && meltAnimT >= 3.0) {
+          if (meltAnimT >= 3.0) {
             meltAnimT = 0; setStage('hammer');
           }
         }
@@ -2134,7 +2372,10 @@ function frame(now) {
         } else comboT = 0;
         if (stage === 'polish' && craft.burnCount > lastBurnN) { lastBurnN = craft.burnCount; resetCombo(); haptic([20, 30, 20]); }
       } else if (stage === 'hammer') {
-        if (ptrDown && !annealHeld) doStrike(now);
+        const held = pointer.down ? (now - (pointer.downAt || now)) : 0;
+        const heavy = pointer.down && held >= 240;
+        const cadence = heavy ? 340 : 165;
+        if (ptrDown && !annealHeld && now - lastStrike >= cadence) doStrike(now, heavy ? 1.0 : 0.55);
         if (annealHeld || (now - lastStrike > 550 && craft.hardness > 0.10)) craft.anneal(rawDt);
         else {
           if (craft.hardness > 0 && now - lastStrike > 550) craft.hardness = Math.max(0, craft.hardness - CFG.hammer.ANNEAL_RATE * 0.4 * rawDt);
@@ -2199,7 +2440,7 @@ function frame(now) {
       touching: !!(pointer.down && pointer.u != null && (mode === 'work' || mode === 'recovery')),
       meltAnimT,
       rec: mode === 'recovery' ? { ...rec, scrap: S.scrap } : null,
-      shopState: { bars: S.bars.length, barList: S.bars.map((b) => b.grams), showcase: S.showcase.length, night: S.night || 0, selectedTool: mode === 'tools' ? toolForStage(stage) : null, boutique: S.boutiqueUnlocked, loanOpen: shopDrawer === 'loan', toolFly: toolFly ? { id: toolFly.id, f: Math.min(1, toolFly.t / 0.32) } : null },
+      shopState: { bars: S.bars.length, barList: S.bars.map((b) => b.grams), showcase: S.showcase.length, showcaseCats: S.showcase.map((j) => j.cat || 'bangle'), night: S.night || 0, selectedTool: mode === 'tools' ? toolForStage(stage) : null, boutique: S.boutiqueUnlocked, loanOpen: shopDrawer === 'loan', toolFly: toolFly ? { id: toolFly.id, f: Math.min(1, toolFly.t / 0.32) } : null },
       toolStage: stage
     });
   }
@@ -2214,6 +2455,7 @@ function bind() {
     if (pointer.down && pointer.id != null && e.pointerId !== pointer.id) return;
     pointer.id = e.pointerId;
     pointer.down = true;
+    pointer.downAt = performance.now();
     pointer.lastX = e.clientX; pointer.lastY = e.clientY;
     pointer.downX = e.clientX; pointer.downY = e.clientY;
     try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2222,7 +2464,7 @@ function bind() {
       if (pointer.pickKind === 'tool' && pointer.pickId) pickTool(pointer.pickId);
       return;
     }
-    if (mode === 'shop' && !shopDrawer && !S.lastReport && !S.bankrupt && !S.pendingLoanPrompt && S.eventChoice !== null) {
+    if (mode === 'shop' && !shopDrawer && !S.lastReport && !S.bankrupt && !S.pendingLoanPrompt && !S.pendingAssetPrompt && S.eventChoice !== null) {
       setPointer(e);
       if (pointer.pickKind === 'bar' || pointer.pickKind === 'showcase') { shopDrawer = 'showcase'; sfx.click(); render(); }
       else if (pointer.pickKind === 'loan') { shopDrawer = 'loan'; sfx.click(); render(); }
@@ -2233,7 +2475,7 @@ function bind() {
       const keys = ['edge', 'dust', 'ash']; const key = keys[pointer.trayIdx];
       if (rec.collected[key] < 1) { rec.collected[key] = Math.min(1, rec.collected[key] + 0.25); sfx.click(); haptic(10); }
     }
-    if (mode === 'work' && stage === 'hammer') doStrike(performance.now());
+    if (mode === 'work' && stage === 'hammer') doStrike(performance.now(), 0.55);
     if (mode === 'work' && stage === 'bend') bendPrevAngle = null;
     if (e.cancelable) e.preventDefault();
   });
@@ -2278,13 +2520,19 @@ function bind() {
   const endPointer = (e) => {
     if (pointer.id != null && e.pointerId != null && e.pointerId !== pointer.id) return;
     try { if (e.pointerId != null) stageEl.releasePointerCapture(e.pointerId); } catch (_) {}
-    pointer.down = false; pointer.id = null; bendPrevAngle = null; annealHeld = false;
+    pointer.down = false; pointer.id = null; pointer.downAt = 0; bendPrevAngle = null; annealHeld = false;
   };
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
   stageEl.addEventListener('pointerleave', () => { if (!pointer.down) { pointer.u = null; pointer.v = null; pointer.trayIdx = -1; pointer.pickKind = null; } });
   window.addEventListener('resize', () => { if (scene) scene.resize(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastT = performance.now(); });
+  const clearPointer = () => { pointer.down = false; pointer.id = null; pointer.u = null; pointer.v = null; pointer.downAt = 0; annealHeld = false; bendPrevAngle = null; };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { clearPointer(); saveNow(); }
+    else lastT = performance.now();
+  });
+  window.addEventListener('blur', clearPointer);
+  window.addEventListener('pagehide', saveNow);
 
   document.addEventListener('pointerdown', (e) => {
     const btn = e.target.closest && e.target.closest('[data-act="annealBtn"]');
@@ -2320,10 +2568,30 @@ function bind() {
     else if (act === 'sellBar') sellBar(Number(btn.dataset.idx));
     else if (act === 'meltBar') meltBarToStock(Number(btn.dataset.idx));
     else if (act === 'sellShowcase') sellShowcase(Number(btn.dataset.idx));
+    else if (act === 'meltShowcase') meltShowcaseToStock(Number(btn.dataset.idx));
     else if (act === 'craftShowcase') startShowcaseCraft(btn.dataset.cat);
     else if (act === 'takeLoan') takeLoan(Number(btn.dataset.amt));
     else if (act === 'promptBorrow') takeLoan(Number(btn.dataset.amt), true);
     else if (act === 'promptDecline') { S.pendingLoanPrompt = false; S.bankrupt = 'cash'; saveNow(); render(); }
+    else if (act === 'assetPromptSell') {
+      const need = Math.max(0, -S.cash);
+      const res = raiseCashFromAssets(need);
+      S.pendingAssetPrompt = false;
+      const shouldFin = !!S.pendingAssetFinalize; S.pendingAssetFinalize = false;
+      if (S.cash < 0 || totalAssets() < 0) { S.bankrupt = 'cash'; saveNow(); render(); return; }
+      sfx.chime(true);
+      if (shouldFin) finalizeDay(S.pendingRent || 0);
+      else { saveNow(); render(); }
+      if (res.log && res.log.length) toast(`已变卖 ${res.log.join('、')}，现金补至 ${fmt(S.cash)} 币`, 'medium');
+    }
+    else if (act === 'assetPromptSkip') {
+      S.pendingAssetPrompt = false;
+      assetSkipDay = S.day;
+      const shouldFin = !!S.pendingAssetFinalize; S.pendingAssetFinalize = false;
+      sfx.click();
+      if (shouldFin) finalizeDay(S.pendingRent || 0);
+      else { saveNow(); render(); }
+    }
     else if (act === 'repayLoan') repayLoan();
     else if (act === 'chooseEvent') chooseEvent(Number(btn.dataset.idx));
     else if (act === 'resume') { if (S.active) { rebuildCraftFromActive(); mode = HANDS_STAGES.includes(stage) ? 'tools' : 'work'; } shopDrawer = null; sfx.click(); render(); }
@@ -2352,6 +2620,8 @@ function bind() {
 }
 
 // ================= 启动 =================
+window.addEventListener('error', (e) => logClientError('error', (e && (e.message || (e.error && e.error.message))) || 'unknown'));
+window.addEventListener('unhandledrejection', (e) => logClientError('rejection', (e && e.reason && (e.reason.message || e.reason)) || 'unknown'));
 async function boot() {
   bind();
   let hasGL = false;
@@ -2364,7 +2634,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261217u');
+      const mod = await import('./scene3d.js?v=20261218k');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }
@@ -2383,9 +2653,14 @@ window.__jjxp = {
   get S() { return S; }, get mode() { return mode; }, get stage() { return stage; },
   get sceneMode() { return sceneMode; }, get craft() { return craft; }, get result() { return result; },
   get scene() { return scene; }, CFG, get pointer() { return pointer; },
+  set result(v) { result = v; },
   rework: doRework, deliver, failOrder, pickTool, nextDay, restartGame,
+  track, get events() { return analyticsEvents; },
+  platform: platformApi,
+  get errors() { try { return JSON.parse(jjStorage.get(ERR_KEY) || '[]'); } catch (e) { return []; } },
   debugRender: render, debugHaggle: negotiateCustomer, debugEnterRecovery: enterRecovery, get debugRec() { return rec; },
-  debugStage: (st) => { if (!S.active) return; stage = st; live = null; mode = 'work'; render(); }
+  debugStage: (st) => { if (!S.active) return; stage = st; live = null; mode = 'work'; render(); },
+  debugToResult: toResult
 };
 
 boot();

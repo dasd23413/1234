@@ -101,8 +101,8 @@ html, body {
 /* ---- 加工实时 HUD（统一顶部通栏） ---- */
 #hud {
   position: absolute; left: 10px; right: 10px; top: calc(48px + env(safe-area-inset-top, 0px));
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 7px 12px; border-radius: 12px;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 6px 10px; border-radius: 11px;
   background: rgba(23, 30, 38, 0.90); color: #f8fafc;
   border: 1px solid rgba(232, 190, 107, 0.42);
   pointer-events: none; z-index: 30;
@@ -111,14 +111,14 @@ html, body {
 }
 #hud.hidden { display: none; }
 #hud .hudRowA { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
-#hud .hudRowB { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+#hud .hudRowB { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
 #hud #hudStage { font-weight: 700; font-size: 13px; color: #fde68a; flex: 0 0 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hud .gauge { flex: 1 1 60px; height: 8px; min-width: 40px; background: rgba(255,255,255,.16); border-radius: 6px; overflow: hidden; }
 #hud .gauge i { display: block; height: 100%; width: 0%; background: #e8be6b; border-radius: 6px; transition: width .08s linear; }
 #hud #hudVals { font-size: 12px; color: #e2e8f0; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; font-variant-numeric: tabular-nums; }
-#hud #hudTip { font-size: 12px; color: #cbd5e1; flex: 1 1 200px; min-width: 0; white-space: normal; line-height: 1.4; }
-#hud #hudExtra { flex: 0 1 280px; min-width: 110px; display: flex; align-items: center; }
-#hud #hudExtra .tempBar { flex: 1 1 auto; width: auto; min-width: 110px; margin: 0; }
+#hud #hudTip { font-size: 12px; color: #cbd5e1; flex: 1 1 150px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+#hud #hudExtra { flex: 0 1 190px; min-width: 96px; display: flex; align-items: center; }
+#hud #hudExtra .tempBar { flex: 1 1 auto; width: auto; min-width: 96px; margin: 0; height: 8px; }
 #hud .dock, #hud .dock button { pointer-events: auto; }
 #hud .dock { margin-left: auto; flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 #hud .dock .autoNote { background: rgba(253,224,71,.14); color: #fde68a; border: 1px solid rgba(253,224,71,.36); padding: 4px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
@@ -610,7 +610,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .evBanner { padding: 4px 8px; font-size: 11px; gap: 5px; }
   .floatStack {
     left: 50%; right: auto; transform: translateX(-50%); align-items: center;
-    top: calc(102px + env(safe-area-inset-top, 0px)); width: min(360px, calc(100vw - 20px));
+    top: calc(132px + env(safe-area-inset-top, 0px)); width: min(360px, calc(100vw - 20px));
   }
   .shopStageDock {
     width: 100%; align-self: center; align-items: stretch;
@@ -663,10 +663,18 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .toolHint { top: calc(74px + env(safe-area-inset-top, 0px)); font-size: 12px; padding: 6px 10px; }
   .toolsGrid { gap: 6px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .toolBtn { padding: 8px 10px; font-size: 12px; }
-  #hud { padding: 6px 10px; }
-  #hud #hudStage { font-size: 12px; }
-  #hud #hudTip { font-size: 11px; }
-  #hud #hudVals { font-size: 11px; }
+  #hud { top: calc(64px + env(safe-area-inset-top, 0px)); padding: 5px 8px; gap: 3px; border-radius: 10px; }
+  #hud .hudRowA { flex-wrap: nowrap; gap: 6px; }
+  #hud .hudRowB { flex-wrap: nowrap; gap: 6px; }
+  #hud #hudStage { font-size: 11.5px; max-width: 42%; }
+  #hud .gauge { height: 6px; flex: 1 1 34px; min-width: 28px; }
+  #hud #hudVals { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 10.5px; flex: 1 1 0; }
+  #hud #hudTip { font-size: 10.5px; line-height: 1.25; flex: 1 1 72px; min-width: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud #hudExtra { flex: 0 1 96px; min-width: 72px; }
+  #hud #hudExtra .tempBar { min-width: 72px; height: 7px; }
+  #hud .dock { gap: 4px; flex-wrap: nowrap; }
+  #hud .dock .autoNote { font-size: 10.5px; padding: 3px 7px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  #hud .dock button { font-size: 10.5px; padding: 4px 7px; border-radius: 7px; }
 }
 
 @media (max-width: 420px) {
@@ -676,6 +684,11 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .bubbleActs { flex-wrap: wrap; }
   .bubbleActs button { min-width: 84px; }
 }
+
+.tutBanner { font-size: 11px; line-height: 1.35; color: #7c4a06; background: rgba(254, 243, 199, 0.92); border: 1px solid rgba(199, 141, 36, 0.35); border-radius: 9px; padding: 5px 9px; text-align: center; max-width: 100%; }
+.tradeBalanceNote { font-size: 11px; color: #6b6458; padding: 2px 3px 0; }
+.tradeBalanceNote b { color: #2d4452; }
+.complianceFoot { margin-top: 12px; font-size: 10px; line-height: 1.5; color: #8a8378; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

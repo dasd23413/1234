@@ -14,7 +14,14 @@ export class Craft {
     this.version = 0;
     this.jobType = opts.jobType || 'bespoke';
     this.category = opts.category || (opts.spec && opts.spec.category) || 'bangle';
-    this.spec = Object.assign({ finish: 'mirror', pattern: 'none', category: this.category, targetReduce: cfg.hammer.TARGET_REDUCE, widthScale: 1.0, label: '镜面极简素圈' }, opts.spec || {});
+    const catDef = (cfg.categories && cfg.categories[this.category]) || {};
+    const defaultPattern = catDef.defaultPattern || 'none';
+    this.spec = Object.assign({ finish: 'mirror', pattern: defaultPattern, category: this.category, targetReduce: cfg.hammer.TARGET_REDUCE, widthScale: 1.0, label: '镜面极简素圈' }, opts.spec || {});
+    // 项链为编链结构，无平整雕花面：取消精雕工序，纹样固定为素链
+    if (this.category === 'necklace' || catDef.noEngrave) {
+      this.spec.pattern = 'none';
+      this.spec.label = '古法素链';
+    }
     this.resetAll();
   }
 
@@ -55,9 +62,24 @@ export class Craft {
     // 熔金子阶段：heat → cast → done
     this.meltPhase = 'heat';
     this._meltSnap = null;
+    // 浇铸交互：坩埚倾斜/瞄准/分段充模与湍流平稳度
+    const cc = (this.cfg.cast) || {};
+    this.castSeg = new Float32Array(cc.SEGS || 18);
+    this.castAim = 0.5;
+    this.castTilt = 0;
+    this.castTurb = 0;
+    this.castTime = 0;
+    this.castScore = 0;
+    this._hasCast = false;
+    this.castSettle = 0;
+    this._castLastAim = 0.5;
     // 锻打：加工硬化（0 软 ~ 1 硬）与退火发光
     this.hardness = 0;
     this.annealGlow = 0;
+    this.rhythm = 0.62;
+    this._lastStrikeGap = null;
+    this.heavyCount = 0;
+    this.lightCount = 0;
     // 抛光
     this._burnCd = 0;
     // 卷圆
@@ -67,6 +89,7 @@ export class Craft {
     // 雕刻
     this.engraveMap = new Float32Array(this.N);
     this.engraveMask = new Float32Array(this.N);
+    this.engraveDefect = new Float32Array(this.N);
     this.engraveOver = 0;
     this._buildEngraveMask(this.spec.pattern || 'none');
     this.weighValue = 0;
@@ -134,6 +157,33 @@ export class Craft {
           const star = (Math.abs(ku) < 0.16 && Math.abs(kv) < 0.68) || (Math.abs(kv) < 0.20 && Math.abs(ku) < 0.62) || (Math.abs(ku) + Math.abs(kv) < 0.46);
           const rail = Math.abs(v - 0.13) < 0.055 || Math.abs(v - 0.87) < 0.055;
           hit = star || rail;
+        } else if (pattern === 'buddha') {
+          // 佛像浮雕：头光圆环 + 肉髻/头部 + 双肩 + 莲座，作为高浮雕块面雕刻
+          const cu = (u - 0.5) * 2;
+          const cv = (v - 0.5) * 2;
+          const halo = Math.hypot(cu, (cv + 0.16) * 1.05) > 0.68 && Math.hypot(cu, (cv + 0.16) * 1.05) < 0.84 && cv > -0.62 && cv < 0.34;
+          const head = Math.hypot(cu * 1.55, (cv - 0.06) * 1.65) < 0.34;
+          const ushnisha = Math.hypot(cu * 2.2, (cv - 0.42) * 2.4) < 0.26;
+          const shoulder = cv > -0.64 && cv < -0.10 && Math.abs(cu) < (0.46 + (cv + 0.64) * 0.62);
+          const lotus = cv > -0.92 && cv < -0.66 && Math.abs(cu) < 0.66 && (Math.abs(Math.sin(cu * 19)) < 0.68 || cv > -0.74);
+          hit = halo || head || ushnisha || shoulder || lotus;
+        } else if (pattern === 'cloud') {
+          // 祥云锁边：上下锁边 + 连续回卷云头 + 居中云带
+          const cu = (((u * 5) % 1 + 1) % 1) * 2 - 1;
+          const cv = (v - 0.5) * 2;
+          const border = v < 0.10 || v > 0.90;
+          const swirl = Math.abs(Math.hypot(cu, cv * 0.9) - 0.55) < 0.12 || Math.abs(Math.hypot(cu * 1.2, cv * 1.2) - 0.28) < 0.09;
+          const wave = Math.abs(v - (0.5 + 0.24 * Math.sin(u * Math.PI * 8))) < 0.075;
+          hit = border || swirl || wave;
+        } else if (pattern === 'longevity') {
+          // 长命吉纹：锁形外框 + 内圈圆环 + 中心十字结 + 四角寿结
+          const cu = (u - 0.5) * 2;
+          const cv = (v - 0.5) * 2;
+          const frame = Math.abs(Math.max(Math.abs(cu) * 0.80, Math.abs(cv)) - 0.82) < 0.07;
+          const inner = Math.abs(Math.hypot(cu * 1.4, cv) - 0.42) < 0.10;
+          const cross = (Math.abs(cu) < 0.07 && Math.abs(cv) < 0.48) || (Math.abs(cv) < 0.09 && Math.abs(cu) < 0.50);
+          const knot = Math.hypot(Math.abs(cu) - 0.30, Math.abs(cv) - 0.30) < 0.14;
+          hit = frame || inner || cross || knot;
         }
         this.engraveMask[k] = hit ? 1 : 0;
       }
@@ -212,6 +262,10 @@ export class Craft {
       this.strikeCount = 0;
       this.hardness = 0;
       this.annealGlow = 0;
+      this.rhythm = 0.62;
+      this._lastStrikeGap = null;
+      this.heavyCount = 0;
+      this.lightCount = 0;
       this._lastU = null;
       this._lastV = null;
       if (this.jobType === 'repair') {
@@ -229,6 +283,7 @@ export class Craft {
     }
     if (which === 'engrave') {
       this.engraveMap.fill(0);
+      this.engraveDefect.fill(0);
       this.engraveOver = 0;
       this._buildEngraveMask(this.spec.pattern || 'none');
       this.version++;
@@ -245,18 +300,94 @@ export class Craft {
 
   idx(i, j) { return i * this.NZ + j; }
 
-  // ---------------- 熔金 ----------------
+  // ---------------- 熔金 / 浇铸 ----------------
   cast() {
     if (this.meltPhase !== 'heat') return { ok: false };
     if (!this.meltMetrics().ready) return { ok: false };
     this.meltPhase = 'cast';
     this._meltSnap = this._calcMelt();
+    this._meltSnap.heatScore = this._meltSnap.score;
+    const cc = this.cfg.cast || {};
+    const segs = cc.SEGS || 18;
+    if (!this.castSeg || this.castSeg.length !== segs) this.castSeg = new Float32Array(segs);
+    this.castSeg.fill(0);
+    this.castAim = 0.5; this.castTilt = 0; this.castTurb = 0; this.castTime = 0;
+    this.castScore = 0; this.castSettle = 0; this._hasCast = true;
+    this._castLastAim = 0.5;
     this.version++;
     return { ok: true };
   }
 
+  castMetrics() {
+    const cc = this.cfg.cast || {};
+    const segs = this.castSeg || new Float32Array(cc.SEGS || 18);
+    const M = segs.length || 1;
+    let sum = 0;
+    for (let i = 0; i < M; i++) sum += segs[i];
+    const cover = sum / M;
+    let vs = 0;
+    for (let i = 0; i < M; i++) { const d = segs[i] - cover; vs += d * d; }
+    const sd = Math.sqrt(vs / M);
+    const even = clamp(1 - sd / 0.42, 0, 1);
+    const smooth = clamp(1 - (this.castTurb || 0), 0, 1);
+    const live = clamp(100 * (0.55 * cover + 0.25 * even + 0.20 * smooth), 0, 100);
+    const score = (this.meltPhase === 'done' && this.castScore > 0) ? this.castScore : live;
+    return {
+      segs, cover, even, smooth, score, liveScore: live,
+      tilt: this.castTilt || 0, aim: this.castAim == null ? 0.5 : this.castAim,
+      time: this.castTime || 0,
+      ready: cover >= (cc.READY_COVER || 0.95),
+      complete: cover >= (cc.COMPLETE_COVER || 0.985)
+    };
+  }
+
+  // 每帧调用：aim 0..1 对准模槽，tilt 0..1 为坩埚倾斜；active=false 时收枪回正
+  castPour(dt, aim, tilt, active) {
+    if (this.meltPhase !== 'cast') return this.castMetrics();
+    const cc = this.cfg.cast || {};
+    const segs = this.castSeg;
+    const M = segs.length;
+    const targetAim = clamp(aim == null ? 0.5 : aim, 0, 1);
+    const targetTilt = active ? clamp(tilt == null ? 0 : tilt, 0, 1) : 0;
+    this.castTilt += (targetTilt - this.castTilt) * Math.min(1, dt * 9);
+    this.castAim += (targetAim - this.castAim) * Math.min(1, dt * 14);
+    let changed = Math.abs(targetTilt - this.castTilt) > 0.002 || active;
+    this.castSettle = active ? 0 : Math.min(0.5, (this.castSettle || 0) + dt);
+    if (active) {
+      const flow = clamp(this.castTilt, 0, 1);
+      const ai = this.castAim * (M - 1);
+      if (flow > 0.075) {
+        this.castTime += dt;
+        const rate = cc.RATE || 2.35;
+        for (let s = 0; s < M; s++) {
+          const d = s - ai;
+          if (Math.abs(d) > 4.2) continue;
+          const w = Math.exp(-0.5 * (d / 1.85) * (d / 1.85));
+          if (w < 0.04) continue;
+          const under = 1 - segs[s] * 0.25;
+          segs[s] = Math.min(1, segs[s] + flow * dt * rate * w * under);
+        }
+        // 流速过猛：卷入气体与湍流，平稳度下降；轻微抖动也扣平稳
+        const turbLo = cc.TURB_LO || 0.78;
+        if (flow > turbLo) this.castTurb = Math.min(1, this.castTurb + dt * ((flow - turbLo) / (1 - turbLo)) * (cc.TURB_RATE || 1.15));
+        const aimVel = Math.abs(this.castAim - (this._castLastAim == null ? this.castAim : this._castLastAim)) / Math.max(dt, 1e-3);
+        if (aimVel > 1.15) this.castTurb = Math.min(1, this.castTurb + dt * (aimVel - 1.15) * 0.16);
+      } else if (flow > 0.02) {
+        // 细流过冷：只产生少量填充且留下冷隔风险
+        this.castTurb = Math.min(1, this.castTurb + dt * 0.03);
+      }
+      changed = true;
+    }
+    this._castLastAim = this.castAim;
+    if (changed) this.version++;
+    return this.castMetrics();
+  }
+
   coolMelt() {
     if (this.meltPhase !== 'cast') return;
+    const cm = this.castMetrics();
+    this.castScore = cm.score;
+    this.castTilt = 0;
     const m = this.cfg.melt;
     this.temp.fill(m.T_AMBIENT);
     this.band.fill(0);
@@ -368,10 +499,21 @@ export class Craft {
   meltMetrics() {
     const base = this._calcMelt();
     if (this.meltPhase !== 'heat' && this._meltSnap) {
+      const snap = this._meltSnap;
+      const cm = this.castMetrics();
+      const heatScore = snap.heatScore != null ? snap.heatScore : snap.score;
+      // 浇铸占熔金工序 20%：火候 80% + 浇铸 20%，不改变工序总权重与经济
+      const finalScore = this._hasCast
+        ? (this.meltPhase === 'done' ? clamp(heatScore * 0.80 + (this.castScore || cm.score) * 0.20, 0, 100) : clamp(heatScore * 0.80 + cm.liveScore * 0.20, 0, 100))
+        : snap.score;
       return {
-        ...this._meltSnap,
+        ...snap,
+        score: finalScore,
+        heatScore,
+        castScore: this._hasCast ? (this.meltPhase === 'done' ? this.castScore : cm.score) : null,
+        cast: cm,
         phase: this.meltPhase,
-        ready: this._meltSnap.coverage >= 0.9
+        ready: snap.coverage >= 0.9
       };
     }
     return base;
@@ -402,17 +544,21 @@ export class Craft {
   }
 
   // ---------------- 锻打 ----------------
-  hammerStrike(u, v) {
+  // power: 轻击≈0.55 / 重击=1.0；gap 为与上一锤的间隔秒数，用于节奏判定
+  hammerStrike(u, v, power, gap) {
     const { NX, NZ } = this;
     const hm = this.cfg.hammer;
-    const R = hm.RADIUS;
-    const hardStep = hm.HARD_STEP;
+    const pw = clamp(power == null ? 1 : power, 0.35, 1.15);
+    const heavy = pw >= 0.8;
+    const R = hm.RADIUS * (heavy ? 1.06 : 0.80);
+    const hardStep = hm.HARD_STEP * (heavy ? 1.0 : 0.52);
     const ci = clamp(u, 0, 1) * (NX - 1);
     const cj = clamp(v, 0, 1) * (NZ - 1);
     const i0 = Math.max(0, Math.floor(ci - 2 * R)), i1 = Math.min(NX - 1, Math.ceil(ci + 2 * R));
     const j0 = Math.max(0, Math.floor(cj - 2 * R)), j1 = Math.min(NZ - 1, Math.ceil(cj + 2 * R));
     const hardFac = 1 - hm.HARD_SLOW * clamp((this.hardness - hm.HARD_LO) / (1 - hm.HARD_LO), 0, 1);
-    const effDepth = hm.DEPTH * hardFac;
+    // 轻击压薄浅、扩散小；重击压薄深且范围大，但更易加工硬化
+    const effDepth = hm.DEPTH * hardFac * (heavy ? 1.0 : 0.58);
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const dj = (j - cj) * 0.62;
@@ -421,15 +567,30 @@ export class Craft {
           const w = Math.exp(-0.5 * d2);
           const k = this.idx(i, j);
           this.h[k] = Math.max(hm.MIN_H, this.h[k] - effDepth * w);
-          this.mark[k] = Math.min(1, this.mark[k] + 0.55 * w);
+          this.mark[k] = Math.min(1, this.mark[k] + (heavy ? 0.58 : 0.32) * w);
           const r = this.cfg.polish;
           this.rough[k] = Math.min(1, Math.max(this.rough[k], r.R0 + 0.25 * this.mark[k]));
         }
       }
     }
     this.hardness = Math.min(1, this.hardness + hardStep);
+    // 节奏：参考稳定落锤 0.26~0.42s；连点太快或间隔飘忽会拉低节奏
+    if (gap != null && isFinite(gap) && gap > 0) {
+      let pace;
+      if (gap < 0.13) pace = 0.30;
+      else if (gap > 0.95) pace = 0.48;
+      else pace = 1 - Math.min(0.55, Math.abs(gap - 0.32) / 0.60 * 0.55);
+      if (this._lastStrikeGap != null && this._lastStrikeGap > 0) {
+        const jitter = Math.abs(gap - this._lastStrikeGap) / Math.max(0.18, this._lastStrikeGap);
+        pace *= Math.max(0.55, 1 - jitter * 0.35);
+      }
+      this._lastStrikeGap = gap;
+      this.rhythm = clamp(this.rhythm * 0.62 + pace * 0.38, 0, 1);
+    }
+    if (heavy) this.heavyCount = (this.heavyCount || 0) + 1; else this.lightCount = (this.lightCount || 0) + 1;
     this.strikeCount++;
     this.version++;
+    return { heavy, power: pw, rhythm: this.rhythm };
   }
 
   anneal(dt) {
@@ -491,8 +652,16 @@ export class Craft {
     const flat = clamp(1 - curv / hm.CURV_MAX, 0, 1);
     const scoreH = clamp(100 * unif * Math.min(1, progress / 0.92), 0, 100);
     const scoreFlat = clamp(100 * flat * Math.min(1, progress / 0.92), 0, 100);
+    // 节奏系数（0.86~1.0）：乱敲/连点会损失少量锻打分，稳定落锤可拿满分
+    const rhythm = clamp(this.rhythm == null ? 0.85 : this.rhythm, 0, 1);
+    const rhythmFactor = 0.86 + 0.14 * rhythm;
     return {
-      progress, unif, flat, scoreH, scoreFlat, meanH: mean, sd, curv,
+      progress, unif, flat,
+      scoreH: clamp(scoreH * rhythmFactor, 0, 100),
+      scoreFlat: clamp(scoreFlat * rhythmFactor, 0, 100),
+      rawScoreH: scoreH, rawScoreFlat: scoreFlat,
+      rhythm, rhythmFactor, heavyCount: this.heavyCount || 0, lightCount: this.lightCount || 0,
+      meanH: mean, sd, curv,
       ready: progress >= 0.90, complete: progress >= 0.995, hardness: this.hardness
     };
   }
@@ -579,6 +748,9 @@ export class Craft {
     const R = eg.RADIUS;
     const ci = clamp(u, 0, 1) * (NX - 1);
     const cj = clamp(v, 0, 1) * (NZ - 1);
+    // 只有笔尖中心真正偏离纹样时才留划痕；沿纹路走笔时即使笔头覆盖略宽也不扣瑕疵
+    const ciR = clamp(Math.round(ci), 0, NX - 1), cjR = clamp(Math.round(cj), 0, NZ - 1);
+    const onLine = this.engraveMask[this.idx(ciR, cjR)] > 0.25;
     const i0 = Math.max(0, Math.floor(ci - 2 * R)), i1 = Math.min(NX - 1, Math.ceil(ci + 2 * R));
     const j0 = Math.max(0, Math.floor(cj - 2 * R)), j1 = Math.min(NZ - 1, Math.ceil(cj + 2 * R));
     for (let i = i0; i <= i1; i++) {
@@ -589,12 +761,14 @@ export class Craft {
           const k = this.idx(i, j);
           if (this.engraveMask[k] > 0.25) {
             this.engraveMap[k] = Math.min(1, this.engraveMap[k] + rate * dt * w);
-          } else if (d2 < 0.65) {
-            this.engraveOver = Math.min(10, this.engraveOver + dt * 0.15);
+          } else if (!onLine && d2 < 0.55) {
+            // 偏离纹样：留下可见划痕瑕疵
+            this.engraveDefect[k] = Math.min(1, (this.engraveDefect[k] || 0) + rate * dt * w * 1.35);
           }
         }
       }
     }
+    if (!onLine) this.engraveOver = Math.min(10, this.engraveOver + dt * 1.5);
     this.version++;
   }
 
@@ -605,18 +779,23 @@ export class Craft {
       return { coverage: 1, score: 100, ready: true, complete: true, pattern: 'none' };
     }
     let cnt = 0, sum = 0;
+    let defectSum = 0, defectN = 0;
     for (let k = 0; k < N; k++) {
       if (this.engraveMask[k] > 0.25) {
         cnt++;
         sum += this.engraveMap[k];
       }
+      const df = this.engraveDefect ? this.engraveDefect[k] : 0;
+      if (df > 0.02) { defectSum += df; defectN++; }
     }
     const cov = cnt > 0 ? sum / cnt : 1;
-    const penalty = Math.min(8, this.engraveOver);
+    const defect = clamp(defectSum / Math.max(1, N) * 1.8, 0, 1);
+    const penalty = Math.min(12, this.engraveOver + defect * 16);
     const score = clamp(100 * cov - penalty, 0, 100);
     return {
       coverage: cov,
       score,
+      defect, penalty,
       ready: cov >= eg.TARGET_COV,
       complete: cov >= 0.96,
       pattern: this.spec.pattern
@@ -693,9 +872,19 @@ export class Craft {
       stage: this.stage,
       meltPhase: this.meltPhase,
       _meltSnap: this._meltSnap,
+      _hasCast: !!this._hasCast,
+      castScore: this.castScore || 0,
+      castAim: this.castAim,
+      castTilt: this.castTilt,
+      castTurb: this.castTurb,
+      castTime: this.castTime,
+      castSeg: Array.from(this.castSeg || [], (v) => Math.round(v * 1000) / 1000),
       overheatMelt: this.overheatMelt,
       strikeCount: this.strikeCount || 0,
       hardness: this.hardness,
+      rhythm: this.rhythm,
+      heavyCount: this.heavyCount || 0,
+      lightCount: this.lightCount || 0,
       bendProgress: this.bendProgress,
       bendDone: this.bendDone,
       burnCount: this.burnCount,
@@ -708,6 +897,7 @@ export class Craft {
       temp: pack(this.temp),
       band: pack(this.band),
       engraveMap: pack(this.engraveMap),
+      engraveDefect: pack(this.engraveDefect || new Float32Array(this.N)),
       burned: Array.from(this.burned)
     };
   }
@@ -730,16 +920,36 @@ export class Craft {
     copyF32(c.temp, saved.temp);
     copyF32(c.band, saved.band);
     copyF32(c.engraveMap, saved.engraveMap);
+    if (c.engraveDefect) copyF32(c.engraveDefect, saved.engraveDefect);
     if (Array.isArray(saved.burned) && saved.burned.length === c.burned.length) {
       for (let i = 0; i < c.burned.length; i++) c.burned[i] = saved.burned[i] ? 1 : 0;
     }
     c.stage = saved.stage || c.stage;
     c.meltPhase = saved.meltPhase || c.meltPhase;
-    if (c.meltPhase === 'cast') c.meltPhase = 'done';
+    if (saved._hasCast && saved._meltSnap) {
+      c._hasCast = true;
+      c.castScore = Number(saved.castScore) || 0;
+      c.castAim = saved.castAim != null ? saved.castAim : 0.5;
+      c.castTilt = saved.castTilt || 0;
+      c.castTurb = saved.castTurb || 0;
+      c.castTime = saved.castTime || 0;
+      if (Array.isArray(saved.castSeg) && saved.castSeg.length === c.castSeg.length) {
+        for (let i = 0; i < c.castSeg.length; i++) c.castSeg[i] = Number(saved.castSeg[i]) || 0;
+      }
+      if (c.meltPhase === 'cast') {
+        // 读档不保留半途浇铸：按当前充模完成度结算，避免读档后倒扣
+        const cm = c.castMetrics();
+        c.castScore = Math.max(c.castScore || 0, cm.score);
+        c.meltPhase = 'done';
+      }
+    } else if (c.meltPhase === 'cast') c.meltPhase = 'done';
     c._meltSnap = saved._meltSnap || c._meltSnap;
     c.overheatMelt = saved.overheatMelt || 0;
     c.strikeCount = saved.strikeCount || 0;
     c.hardness = saved.hardness || 0;
+    c.rhythm = saved.rhythm != null ? saved.rhythm : 0.62;
+    c.heavyCount = saved.heavyCount || 0;
+    c.lightCount = saved.lightCount || 0;
     c.bendProgress = saved.bendProgress || 0;
     c.bendDone = !!saved.bendDone;
     c.burnCount = saved.burnCount || 0;
