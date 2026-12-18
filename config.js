@@ -167,7 +167,7 @@ export const CFG = {
       emotions: { haggleOk: ['行家谈价，痛快。', '可以，但品相一分数都不能少。'], haggleFail: ['我买的是传世，不是地摊货。', '这价不谈也罢。'], leave: ['看来这家店名不副实。'], rework: ['宝物不厌精，再给你一次机会。'], high: ['这件可以进我的柜子了，很好。'], low: ['差之毫厘，失之千里，不收。'] } },
     { id: 'devout', name: '祈福香客', jobType: 'engrave', cats: ['buddha', 'lock'], line: '“想为家里老人请一件佛像浮雕金牌，纹样要端庄饱满、线条清晰。”', color: 0x7c5a3a, accent: 0xfde68a, minScore: 80, feeMult: 1.42, spec: { finish: 'mirror', pattern: 'buddha', targetReduce: 0.14, widthScale: 1.05, label: '佛像浮雕祈福' },
       stories: ['他刚从山上的寺里回来，想请一件随身平安牌。', '这块金牌是替母亲求的，不求贵重只求心意。', '他说佛像要慈眉善目，线条不能飘。'],
-      emotions: { haggleOk: ['心诚则灵，这价我认。', '行，只要纹样庄重，多添些工钱也值。'], haggleFail: ['请佛牌讲究诚心，你这价太轻慢。', '我再添些香火钱，你再让让。'], leave: ['罢了，缘分未到。'], rework: ['纹样还不够庄重，劳烦再修一修。'], high: ['法相庄严，慈悲具足，家里老人一定欢喜！', '端庄饱满，佛首与莲座神韵绝佳，师傅功德无量！'], low: ['线条散乱，看不出佛像的慈悲相。'] } },
+      emotions: { haggleOk: ['心诚则灵，这价我认。', '行，只要纹样庄重，多添些工钱也值。'], haggleFail: ['请佛牌讲究诚心，你这价太轻慢。', '我再添些香火钱，你再让让。'], leave: ['罢了，缘分未到。'], rework: ['纹样还不够庄重，劳烦再修一修。'], high: ['法相庄严，家里老人一定欢喜。'], low: ['线条散乱，看不出佛像的慈悲相。'] } },
     { id: 'bridal', name: '婚嫁金客', jobType: 'bespoke', cats: ['necklace', 'lock', 'bangle'], line: '“女儿出嫁要配一套古法金饰，项链和长命锁都要喜庆精致！”', color: 0xa83232, accent: 0xfcd34d, minScore: 82, feeMult: 1.55, spec: { finish: 'mirror', pattern: 'cloud', targetReduce: 0.14, widthScale: 1.08, label: '祥云婚嫁定制' },
       stories: ['下个月女儿出嫁，嫁妆里一定要有一件亲手打的足金饰。', '她挑了好几家的款式，最后还是觉得老手艺靠谱。', '她说金饰要亮堂，图个以后日子红火。'],
       emotions: { haggleOk: ['喜事临门，不差这点工钱！', '行，只要嫁妆体面，值！'], haggleFail: ['嫁妆哪能图便宜，你这价没诚意。', '我去问问别家金铺。'], leave: ['算了，别耽误我准备嫁妆。'], rework: ['喜事不能将就，师傅再费心改改。'], high: ['这才像样！婚礼那天一定风光。'], low: ['这做工拿去做嫁妆，可不太体面。'] } }

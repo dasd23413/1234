@@ -1291,13 +1291,6 @@ export function createScene3D(THREE, container, craft, CFG) {
     necklace: { w: 1.05, h: 1.02, y: -0.07, z: 0.12, r: 0 }
   };
   let spOvKey = '';
-  const spGrooveCanvas = document.createElement('canvas'); spGrooveCanvas.width = 192; spGrooveCanvas.height = 192;
-  const spGrooveCtx = spGrooveCanvas.getContext('2d');
-  let spGrooveKey = '';
-  const spSpecCanvas = document.createElement('canvas'); spSpecCanvas.width = 192; spSpecCanvas.height = 192;
-  const spSpecCtx = spSpecCanvas.getContext('2d');
-  const spSpecImgData = spSpecCtx.createImageData(192, 192);
-  let lastPolishOvTime = 0;
 
   // 干净纹样线稿：guide 为青蓝描线指引，groove 为刻完后深金沟槽 + 窄高光
   function applySpClip(ctx, catId) {
@@ -1310,20 +1303,6 @@ export function createScene3D(THREE, container, craft, CFG) {
       clipPath.moveTo(78 + 23, 164);
       clipPath.ellipse(78, 164, 23, 26, 0, 0, Math.PI * 2);
       ctx.clip(clipPath, 'evenodd');
-    } else if (catId === 'buddha' || catId === 'lock') {
-      const rx = 16, ry = 14, rw = W - 32, rh = H - 28, rad = 22;
-      ctx.beginPath();
-      ctx.moveTo(rx + rad, ry);
-      ctx.lineTo(rx + rw - rad, ry);
-      ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + rad);
-      ctx.lineTo(rx + rw, ry + rh - rad);
-      ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - rad, ry + rh);
-      ctx.lineTo(rx + rad, ry + rh);
-      ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rad);
-      ctx.lineTo(rx, ry + rad);
-      ctx.quadraticCurveTo(rx, ry, rx + rad, ry);
-      ctx.closePath();
-      ctx.clip();
     } else {
       ctx.ellipse(W / 2, H / 2, W * 0.47, H * 0.47, 0, 0, Math.PI * 2);
       ctx.clip();
@@ -1377,70 +1356,20 @@ export function createScene3D(THREE, container, craft, CFG) {
         stroke(2.0, 0.85); ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 1.45); ctx.stroke();
       }
     } else {
-      // 古法佛像牌高浮雕：双层包边 + 四角如意 + 头光连珠与圆光 + 佛首肉髻长耳 + 慈悲开脸 + 袈裟流水纹 + 禅定坐姿 + 九瓣仰莲座
-      const rr = (x, y, w, h, r, lw) => {
-        stroke(lw, 0.88); ctx.beginPath();
-        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath(); ctx.stroke();
-      };
-      rr(24, 18, 144, 156, 18, 2.2);
-      rr(30, 24, 132, 144, 14, 1.4);
-
-      // 四角如意云头回纹
-      for (const [cx, cy, rot] of [[38, 32, -0.6], [154, 32, Math.PI + 0.6], [38, 160, 0.6], [154, 160, Math.PI - 0.6]]) {
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-        stroke(1.6, 0.82); ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 1.4); ctx.stroke();
+      // 佛像牌：头光双环 + 肉髻/面部 + 双肩 + 莲座
+      circle(96, 70, 42, 2.6); circle(96, 70, 33, 2.0);
+      circle(96, 68, 20, 2.4);
+      circle(96, 38, 8.5, 2.2);
+      stroke(2.4, 0.92);
+      ctx.beginPath(); ctx.moveTo(54, 128); ctx.quadraticCurveTo(96, 96, 138, 128); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(60, 143); ctx.quadraticCurveTo(96, 118, 132, 143); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(96, 90); ctx.lineTo(96, 112); ctx.stroke();
+      // 莲座花瓣
+      for (let i = 0; i < 7; i++) {
+        const a = (-1 + i / 3) * 0.5;
+        ctx.save(); ctx.translate(96, 150); ctx.rotate(a * 0.55);
+        stroke(2.0, 0.85); ctx.beginPath(); ctx.ellipse(0, -5, 5.5, 12, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-      }
-
-      // 头光双环与清净连珠（对应 3D 浮雕头光）
-      circle(96, 62, 42, 2.2);
-      circle(96, 62, 33, 1.6);
-      for (let k = 0; k < 18; k++) {
-        const a = (k / 18) * Math.PI * 2;
-        if (Math.sin(a) > 0.88) continue;
-        circle(96 + Math.cos(a) * 42, 62 + Math.sin(a) * 42, 1.6, 1.4, 0.85);
-      }
-
-      // 顶上肉髻与宝珠
-      circle(96, 32, 5.2, 2.2);
-      stroke(2.0, 0.9); ctx.beginPath(); ctx.ellipse(96, 40, 8.5, 4.2, 0, 0, Math.PI * 2); ctx.stroke();
-
-      // 慈悲法相轮廓、开脸与长耳垂肩
-      stroke(2.4, 0.95); ctx.beginPath(); ctx.ellipse(96, 62, 13.5, 17.5, 0, 0, Math.PI * 2); ctx.stroke();
-      circle(96, 53, 1.8, 1.8); // 额间白毫相光
-      stroke(1.6, 0.9);
-      ctx.beginPath(); ctx.arc(90.5, 60.5, 3.8, Math.PI * 0.92, Math.PI * 1.95); ctx.stroke();
-      ctx.beginPath(); ctx.arc(101.5, 60.5, 3.8, Math.PI * 1.05, Math.PI * 2.08); ctx.stroke();
-      stroke(1.8, 0.92); ctx.beginPath(); ctx.moveTo(96, 60.5); ctx.lineTo(96, 67.5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(92.5, 71.5); ctx.quadraticCurveTo(96, 73.5, 99.5, 71.5); ctx.stroke();
-      stroke(2.0, 0.9);
-      ctx.beginPath(); ctx.moveTo(82, 55); ctx.quadraticCurveTo(77.5, 64, 80.5, 73); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(110, 55); ctx.quadraticCurveTo(114.5, 64, 111.5, 73); ctx.stroke();
-
-      // 垂肩袈裟与流水衣褶
-      stroke(2.4, 0.92);
-      ctx.beginPath(); ctx.moveTo(60, 102); ctx.quadraticCurveTo(96, 91, 132, 102); ctx.stroke();
-      stroke(2.0, 0.88);
-      ctx.beginPath(); ctx.moveTo(64, 113); ctx.quadraticCurveTo(96, 102, 128, 113); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(70, 123); ctx.quadraticCurveTo(96, 112, 122, 123); ctx.stroke();
-
-      // 禅定结印双手与双盘金刚跏趺膝座
-      stroke(2.2, 0.92);
-      ctx.beginPath(); ctx.ellipse(96, 117, 11, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(46, 136); ctx.quadraticCurveTo(96, 124, 146, 136); ctx.stroke();
-
-      // 仰覆九品莲花座
-      stroke(2.4, 0.92);
-      ctx.beginPath(); ctx.moveTo(46, 140); ctx.lineTo(146, 140); ctx.stroke();
-      for (let i = 0; i < 9; i++) {
-        const lx = 56 + i * 10;
-        const ly = 148 + Math.abs(i - 4) * 2;
-        stroke(2.0, 0.88);
-        ctx.beginPath(); ctx.ellipse(lx, ly, 4.2, 7.2, (i - 4) * 0.08, 0, Math.PI * 2); ctx.stroke();
       }
     }
   }
@@ -1451,22 +1380,14 @@ export function createScene3D(THREE, container, craft, CFG) {
     applySpClip(spArtCtx, catId);
     drawSpMotif(spArtCtx, catId, style);
     spArtCtx.restore();
-    // 由 96×24 工艺覆盖数据生成遮罩，正确将列优先 Craft 数据映射至行优先 ImageData 像素
+    // 由 96×24 工艺覆盖数据生成遮罩，双线性放大后只揭示已刻/未刻部分
     const mctx = spMaskCanvas.getContext('2d');
     const idata = mctx.createImageData(NX, NZ);
-    for (let y = 0; y < NZ; y++) {
-      const j = (NZ - 1) - y;
-      for (let x = 0; x < NX; x++) {
-        const i = x;
-        const k = i * NZ + j;
-        const ev = map ? Math.max(0, Math.min(1, map[k])) : 0;
-        const a = invert ? (1 - ev) : ev;
-        const pxIdx = (y * NX + x) * 4;
-        idata.data[pxIdx] = 255;
-        idata.data[pxIdx + 1] = 255;
-        idata.data[pxIdx + 2] = 255;
-        idata.data[pxIdx + 3] = Math.round(a * 255);
-      }
+    for (let k = 0; k < NX * NZ; k++) {
+      const ev = map ? Math.max(0, Math.min(1, map[k])) : 0;
+      const a = invert ? (1 - ev) : ev;
+      idata.data[k * 4] = 255; idata.data[k * 4 + 1] = 255; idata.data[k * 4 + 2] = 255;
+      idata.data[k * 4 + 3] = Math.round(a * 255);
     }
     mctx.putImageData(idata, 0, 0);
     spMaskCtx2.clearRect(0, 0, W, H);
@@ -1489,22 +1410,13 @@ export function createScene3D(THREE, container, craft, CFG) {
     if (catId === 'necklace') { spOvMesh.visible = false; return; }
     spOvMesh.visible = true;
     const ver = cr.version || 0;
-    const isPolish = mode === 'polish';
-    const now = performance.now();
-    const pv = (cr.polishMetrics ? Math.floor((cr.polishMetrics().coverage || 0) * 20) : 0);
-    const bwInt = Math.floor((cr.burnWarn || 0) * 4);
-    const key = isPolish
-      ? (catId + '|polish|' + pv + '|' + bwInt + '|' + (cr.burnCount || 0))
+    // 覆盖度按 4% 分桶刷新：原来每 1% 就重绘 192x192 并上传纹理，手机抛光时明显卡顿
+    const pv = (cr.polishMetrics ? Math.floor((cr.polishMetrics().coverage || 0) * 25) : 0);
+    const key = mode === 'polish'
+      ? (catId + '|polish|' + pv + '|' + ((cr.burnWarn || 0) > 0.35 ? 1 : 0))
       : (catId + '|engrave|' + ver + '|' + (cr.engraveDefect ? cr.engraveDefect.length : 0));
-
     if (key === spOvKey) return;
-    if (isPolish && (now - lastPolishOvTime < 45) && (cr.burnCount === (cr._lastUiBurn || 0))) {
-      return;
-    }
-    lastPolishOvTime = now;
-    cr._lastUiBurn = cr.burnCount;
     spOvKey = key;
-
     const W = 192, H = 192, ctx = spOvCtx;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
@@ -1518,12 +1430,12 @@ export function createScene3D(THREE, container, craft, CFG) {
       return (a * (1 - fu) + b * fu) * (1 - fv) + (c2 * (1 - fu) + d2 * fu) * fv;
     };
     const hash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
-
     if (mode === 'engrave') {
-      spGrooveKey = ''; // 雕刻时标记沟槽缓存失效
       ctx.restore();
+      // 未刻区域显示青蓝线稿指引；已刻区域换成深金沟槽 + 窄高光，干净不脏
       paintSpMasked(catId, egMap, true, 'guide', ctx);
       paintSpMasked(catId, egMap, false, 'groove', ctx);
+      // 偏离纹样的乱刀瑕疵：只保留稀疏细痕
       ctx.save(); applySpClip(ctx, catId);
       for (let py = 4; py < H - 4; py += 4) for (let px = 4; px < W - 4; px += 4) {
         const ci = (px / W) * (NX - 1), cj = (1 - py / H) * (NZ - 1);
@@ -1536,58 +1448,29 @@ export function createScene3D(THREE, container, craft, CFG) {
       spOvTex.needsUpdate = true;
       return;
     }
-
-    // 抛光层：复用静态已雕刻深金沟槽离屏缓存，避免每帧重绘数百条贝塞尔曲线
-    ctx.restore();
-    const gKey = catId + '|' + (cr.spec && cr.spec.pattern || '') + '|' + Math.floor((cr.engraveScore || 0) * 10);
-    if (spGrooveKey !== gKey) {
-      spGrooveCtx.clearRect(0, 0, W, H);
-      paintSpMasked(catId, egMap, false, 'groove', spGrooveCtx);
-      spGrooveKey = gKey;
-    }
-    ctx.drawImage(spGrooveCanvas, 0, 0);
-
-    // 镜面与氧化通过直接写像素数据（ImageData TypedArray）批量上屏，彻底消除 8000+ 次 fillRect
-    const specData = spSpecImgData.data;
-    specData.fill(0);
+    // 抛光层：保留氧化发乌、镜面亮斑与烧糊表现
     for (let py = 2; py < H - 2; py += 2) {
-      const v = 1 - py / H;
-      const cj = v * (NZ - 1);
-      const bj = Math.round(cj);
-      const vFade = Math.min((v - 0.04) / 0.12, (0.96 - v) / 0.12);
       for (let px = 2; px < W - 2; px += 2) {
-        const u = px / W;
-        const uFade = Math.min((u - 0.04) / 0.12, (0.96 - u) / 0.12);
-        const fade = Math.max(0, Math.min(1, uFade, vFade));
+        const u = px / W, v = 1 - py / H;
+        const fade = Math.max(0, Math.min(1, Math.min((u - 0.04) / 0.12, (0.96 - u) / 0.12), Math.min((v - 0.04) / 0.12, (0.96 - v) / 0.12)));
         if (fade <= 0.01) continue;
-        const ci = u * (NX - 1);
-        const bi = Math.round(ci);
-        const bk = Math.max(0, Math.min(N - 1, bi * NZ + bj));
-        let r = 0, g = 0, b = 0, a = 0;
+        const ci = u * (NX - 1), cj = v * (NZ - 1);
+        const bi = Math.round(ci), bj = Math.round(cj), bk = Math.max(0, Math.min(N - 1, bi * NZ + bj));
         if (burned && burned[bk]) {
-          r = 40; g = 18; b = 8;
-          a = Math.round(0.62 * fade * 255);
+          ctx.fillStyle = 'rgba(40,18,8,' + (0.62 * fade).toFixed(3) + ')'; ctx.fillRect(px, py, 2.4, 2.4);
         } else {
           const rv = sample(rough, ci, cj);
           if (rv < 0.36) {
-            r = 255; g = 247; b = 216;
-            a = Math.round(Math.min(0.24, (0.36 - rv) * 0.72) * fade * 255);
+            const a = Math.min(0.24, (0.36 - rv) * 0.72) * fade;
+            ctx.fillStyle = 'rgba(255,247,216,' + a.toFixed(3) + ')'; ctx.fillRect(px, py, 2.2, 2.2);
+            if (rv < 0.16 && hash(px * 1.7, py) < 0.10) {
+              ctx.strokeStyle = 'rgba(255,255,244,' + (0.42 * fade).toFixed(3) + ')';
+              ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px - 2.4, py + 2.0); ctx.lineTo(px + 2.6, py - 2.0); ctx.stroke();
+            }
           }
-        }
-        if (a > 0) {
-          const row0 = (py * W + px) * 4;
-          const row1 = ((py + 1) * W + px) * 4;
-          specData[row0] = r; specData[row0 + 1] = g; specData[row0 + 2] = b; specData[row0 + 3] = a;
-          specData[row0 + 4] = r; specData[row0 + 5] = g; specData[row0 + 6] = b; specData[row0 + 7] = a;
-          specData[row1] = r; specData[row1 + 1] = g; specData[row1 + 2] = b; specData[row1 + 3] = a;
-          specData[row1 + 4] = r; specData[row1 + 5] = g; specData[row1 + 6] = b; specData[row1 + 7] = a;
         }
       }
     }
-    spSpecCtx.putImageData(spSpecImgData, 0, 0);
-    ctx.save();
-    applySpClip(ctx, catId);
-    ctx.drawImage(spSpecCanvas, 0, 0);
     ctx.restore();
     spOvTex.needsUpdate = true;
   }
@@ -1611,7 +1494,6 @@ export function createScene3D(THREE, container, craft, CFG) {
     specialWorkCat = catId;
   }
 
-  let lastGeomKey = '';
   function syncWork(bendP, craftRef) {
     const cr = craftRef || craft;
     const h = cr.h, temp = cr.temp, rough = cr.rough, burned = cr.burned;
@@ -1638,181 +1520,148 @@ export function createScene3D(THREE, container, craft, CFG) {
     meanH = sum / N; cr.meanH = meanH; Lcur = Lcat / meanH;
     const p = bendP;
 
-    let geomKey = '';
-    if (isSpecialRes && cr.stage !== 'melt' && cr.stage !== 'hammer') {
-      geomKey = 'special_static|' + cat.id + '|' + cr.stage;
-    } else if (cr.stage === 'hammer' || cr.stage === 'melt') {
-      geomKey = cr.stage + '|' + cr.version;
-    } else if (cr.stage === 'bend') {
-      geomKey = 'bend|' + cat.id + '|' + p.toFixed(3);
-    } else if (cr.stage === 'engrave') {
-      geomKey = 'engrave|' + cat.id + '|' + (cr.version || 0);
+    if (shape === 'stud' || shape === 'plaque') {
+      // 平面塑形：耳钉呈四叶圆润枕面 + 微拱凸面；吊坠呈八角盾牌/圆牌浮雕
+      for (let i = 0; i < NX; i++) {
+        const u = i / (NX - 1);
+        const nu = (u - 0.5) * 2;
+        for (let j = 0; j < NZ; j++) {
+          const v = j / (NZ - 1) - 0.5;
+          const nv = v * 2;
+          const k = i * NZ + j;
+          const th = (meanH * 0.72 + h[k] * 0.28) * Hcat;
+          const eg = egMap ? egMap[k] * egDepthScale : 0;
+          const rad2 = nu * nu + nv * nv;
+          let squeeze = 1;
+          let dome = 0;
+          if (shape === 'stud') {
+            const ang = Math.atan2(nv, nu);
+            const petal = 1 + 0.08 * Math.cos(4 * ang);
+            squeeze = 1 - p * 0.24 * Math.pow(Math.min(1.4, Math.hypot(nu, nv)) / 1.4, 2) + p * 0.06 * (petal - 1);
+            dome = p * 0.22 * Math.max(0, 1 - rad2 * 0.55);
+          } else {
+            squeeze = 1 - p * 0.22 * Math.pow(Math.abs(nu), 2.2) * Math.pow(Math.abs(nv), 2.2);
+            dome = p * 0.13 * Math.max(0, 1 - rad2 * 0.48);
+          }
+          const edgeBevel = 1 - p * 0.35 * Math.pow(Math.max(Math.abs(nu), Math.abs(nv)), 4);
+          const bx = nu * 0.5 * Lcur * squeeze;
+          const bz = nv * 0.5 * Wcur * squeeze;
+          const outerY = Math.max(0.02, th * edgeBevel + dome - eg);
+          posArr[k * 3] = bx; posArr[k * 3 + 1] = outerY; posArr[k * 3 + 2] = bz;
+          posArr[(N + k) * 3] = bx; posArr[(N + k) * 3 + 1] = 0; posArr[(N + k) * 3 + 2] = bz;
+        }
+      }
+      pendantBail.visible = shape === 'plaque' && p > 0.72 && !isSpecialRes;
+      pendantHalo.visible = shape === 'plaque' && p > 0.72 && !isSpecialRes;
+      if (pendantBail.visible) {
+        pendantBail.position.set(0, Hcat * 0.52, -Wcur * 0.48);
+        pendantBail.rotation.set(0, Math.PI / 2, 0);
+        pendantHalo.position.set(0, Hcat * 0.62, 0);
+        pendantHalo.scale.set(Lcur * 0.48, Wcur * 0.48, 1);
+      }
+      studPost.visible = shape === 'stud' && p > 0.72;
+      if (studPost.visible) {
+        for (let pr = 0; pr < 4; pr++) {
+          const pa = (pr / 4) * Math.PI * 2 + Math.PI / 4;
+          studProngs[pr].position.set(Math.cos(pa) * Lcur * 0.36, Hcat * 0.95, Math.sin(pa) * Wcur * 0.36);
+        }
+      }
+      ringMount.visible = false;
+      earringWire.visible = false;
+      earringDrop.visible = false;
+      chainLinkGrp.visible = false;
+      chainPendant.visible = false;
+      chainPendantBail.visible = false;
     } else {
-      geomKey = 'static|' + cat.id + '|' + meanH.toFixed(3) + '|' + p.toFixed(2);
-    }
+      // 环状弯折：手镯/戒指 360° 全闭圆；耳环 305° 流光 C 圈带锥度；项链 220° 编链弧
+      const maxArc = shape === 'chain' ? Math.PI * 1.22 : (shape === 'hoop' ? Math.PI * 1.70 : Math.PI * 2);
+      const A = Math.max(0.0001, p * maxArc);
+      const R = Lcur / A;
+      const czOff = R * (1 - p);
+      const yBase = p * Wcur / 2;
+      const closed = shape === 'ring' && p >= 0.999;
 
-    const needGeom = geomKey !== lastGeomKey;
-    if (needGeom) {
-      lastGeomKey = geomKey;
-      if (isSpecialRes && cr.stage !== 'melt' && cr.stage !== 'hammer') {
-        pendantBail.visible = false; pendantHalo.visible = false; ringMount.visible = false;
-        studPost.visible = false; earringWire.visible = false; earringDrop.visible = false;
-        chainLinkGrp.visible = false; chainPendant.visible = false; chainPendantBail.visible = false;
-      } else if (shape === 'stud' || shape === 'plaque') {
-        // 平面塑形：耳钉呈四叶圆润枕面 + 微拱凸面；吊坠呈八角盾牌/圆牌浮雕
-        for (let i = 0; i < NX; i++) {
-          const u = i / (NX - 1);
-          const nu = (u - 0.5) * 2;
-          for (let j = 0; j < NZ; j++) {
-            const v = j / (NZ - 1) - 0.5;
-            const nv = v * 2;
-            const k = i * NZ + j;
-            const th = (meanH * 0.72 + h[k] * 0.28) * Hcat;
-            const eg = egMap ? egMap[k] * egDepthScale : 0;
-            const rad2 = nu * nu + nv * nv;
-            let squeeze = 1;
-            let dome = 0;
-            if (shape === 'stud') {
-              const ang = Math.atan2(nv, nu);
-              const petal = 1 + 0.08 * Math.cos(4 * ang);
-              squeeze = 1 - p * 0.24 * Math.pow(Math.min(1.4, Math.hypot(nu, nv)) / 1.4, 2) + p * 0.06 * (petal - 1);
-              dome = p * 0.22 * Math.max(0, 1 - rad2 * 0.55);
-            } else {
-              squeeze = 1 - p * 0.22 * Math.pow(Math.abs(nu), 2.2) * Math.pow(Math.abs(nv), 2.2);
-              dome = p * 0.13 * Math.max(0, 1 - rad2 * 0.48);
-            }
-            const edgeBevel = 1 - p * 0.35 * Math.pow(Math.max(Math.abs(nu), Math.abs(nv)), 4);
-            const bx = nu * 0.5 * Lcur * squeeze;
-            const bz = nv * 0.5 * Wcur * squeeze;
-            const outerY = Math.max(0.02, th * edgeBevel + dome - eg);
-            posArr[k * 3] = bx; posArr[k * 3 + 1] = outerY; posArr[k * 3 + 2] = bz;
-            posArr[(N + k) * 3] = bx; posArr[(N + k) * 3 + 1] = 0; posArr[(N + k) * 3 + 2] = bz;
-          }
+      for (let i = 0; i < NX; i++) {
+        let u = i / (NX - 1);
+        if (closed && i === NX - 1) u = 0;
+        const a = (u - 0.5) * A;
+        const cx = R * Math.sin(a), cz = czOff - R * Math.cos(a);
+        const rx = Math.sin(a), rz = -Math.cos(a);
+        const tdx = rx * p, tdy = 1 - p, tdz = rz * p;
+        const tl = Math.hypot(tdx, tdy, tdz) || 1;
+        const tx = tdx / tl, ty = tdy / tl, tz = tdz / tl;
+        const wx = 0, wy = p, wz = 1 - p;
+        const hoopTaper = shape === 'hoop' ? (1 + p * (0.28 - 0.68 * Math.pow(Math.abs(u - 0.5) * 2, 1.8))) : 1;
+        for (let j = 0; j < NZ; j++) {
+          const v = j / (NZ - 1) - 0.5;
+          const k = i * NZ + j;
+          const th = (meanH * 0.72 + h[k] * 0.28) * Hcat * hoopTaper;
+          const eg = egMap ? egMap[k] * egDepthScale : 0;
+          const outerOff = Math.max(0.03, th * (1 - 0.5 * p) - eg);
+          const innerOff = Math.max(0.02, th * 0.5 * p);
+          const wRow = Wcur * (shape === 'hoop' ? (0.62 + 0.38 * hoopTaper) : 1);
+          const bx = cx + wx * v * wRow, by = yBase + wy * v * wRow, bz = cz + wz * v * wRow;
+          posArr[k * 3] = bx + tx * outerOff; posArr[k * 3 + 1] = by + ty * outerOff; posArr[k * 3 + 2] = bz + tz * outerOff;
+          posArr[(N + k) * 3] = bx - tx * innerOff; posArr[(N + k) * 3 + 1] = by - ty * innerOff; posArr[(N + k) * 3 + 2] = bz - tz * innerOff;
         }
-        pendantBail.visible = shape === 'plaque' && p > 0.72 && !isSpecialRes;
-        pendantHalo.visible = shape === 'plaque' && p > 0.72 && !isSpecialRes;
-        if (pendantBail.visible) {
-          pendantBail.position.set(0, Hcat * 0.52, -Wcur * 0.48);
-          pendantBail.rotation.set(0, Math.PI / 2, 0);
-          pendantHalo.position.set(0, Hcat * 0.62, 0);
-          pendantHalo.scale.set(Lcur * 0.48, Wcur * 0.48, 1);
+      }
+      pendantBail.visible = false;
+      pendantHalo.visible = false;
+      studPost.visible = false;
+      ringMount.visible = false; // 素圈工序不叠加旧戒托，避免抛光台旁出现游离金色楔块
+      earringWire.visible = shape === 'hoop' && p > 0.72;
+      earringDrop.visible = shape === 'hoop' && p > 0.72;
+      if (earringWire.visible) {
+        earringWire.position.set(0, yBase, czOff + R * 0.88);
+        earringWire.rotation.set(Math.PI / 2, 0, -Math.PI * 0.08);
+        earringDrop.position.set(0, yBase, czOff - R - Hcat * 0.52 - 0.14);
+        earringDrop.rotation.set(Math.PI / 2, 0, 0);
+      }
+      // 项链：旧程序化编链只用于 2D 备用路径；3D 特殊品类用 specialWorkModel，避免两套模型叠在一起
+      const legacyChain = shape === 'chain' && !isSpecialRes;
+      chainLinkGrp.visible = legacyChain;
+      if (legacyChain) {
+        const nL = chainLinks.length;
+        const shown = Math.max(0, Math.min(nL, Math.ceil(p * nL + 0.001)));
+        for (let k = 0; k < nL; k++) {
+          const lk = chainLinks[k];
+          lk.visible = k < shown && p > 0.12;
+          if (!lk.visible) continue;
+          const uu = nL > 1 ? k / (nL - 1) : 0.5;
+          const aa = (uu - 0.5) * A;
+          lk.position.set(R * Math.sin(aa), yBase + 0.055, czOff - R * Math.cos(aa));
+          lk.rotation.set(k % 2 ? Math.PI / 2 : 0, -aa, k % 2 ? 0 : Math.PI / 2);
         }
-        studPost.visible = shape === 'stud' && p > 0.72;
-        if (studPost.visible) {
-          for (let pr = 0; pr < 4; pr++) {
-            const pa = (pr / 4) * Math.PI * 2 + Math.PI / 4;
-            studProngs[pr].position.set(Math.cos(pa) * Lcur * 0.36, Hcat * 0.95, Math.sin(pa) * Wcur * 0.36);
-          }
+        const showPendant = legacyChain && p > 0.72;
+        chainPendant.visible = showPendant;
+        chainPendantBail.visible = showPendant;
+        if (showPendant) {
+          const pz = czOff - R - Hcat * 0.55;
+          chainPendant.position.set(0, yBase + 0.02, pz);
+          chainPendant.scale.setScalar(1 + (1 - p) * 0.8);
+          chainPendantBail.position.set(0, yBase + 0.06, pz + Hcat * 0.42);
+          chainPendantBail.rotation.x = Math.PI / 2;
         }
-        ringMount.visible = false;
-        earringWire.visible = false;
-        earringDrop.visible = false;
-        chainLinkGrp.visible = false;
+      } else {
         chainPendant.visible = false;
         chainPendantBail.visible = false;
-      } else {
-        // 环状弯折：手镯/戒指 360° 全闭圆；耳环 305° 流光 C 圈带锥度；项链 220° 编链弧
-        const maxArc = shape === 'chain' ? Math.PI * 1.22 : (shape === 'hoop' ? Math.PI * 1.70 : Math.PI * 2);
-        const A = Math.max(0.0001, p * maxArc);
-        const R = Lcur / A;
-        const czOff = R * (1 - p);
-        const yBase = p * Wcur / 2;
-        const closed = shape === 'ring' && p >= 0.999;
-
-        for (let i = 0; i < NX; i++) {
-          let u = i / (NX - 1);
-          if (closed && i === NX - 1) u = 0;
-          const a = (u - 0.5) * A;
-          const cx = R * Math.sin(a), cz = czOff - R * Math.cos(a);
-          const rx = Math.sin(a), rz = -Math.cos(a);
-          const tdx = rx * p, tdy = 1 - p, tdz = rz * p;
-          const tl = Math.hypot(tdx, tdy, tdz) || 1;
-          const tx = tdx / tl, ty = tdy / tl, tz = tdz / tl;
-          const wx = 0, wy = p, wz = 1 - p;
-          const hoopTaper = shape === 'hoop' ? (1 + p * (0.28 - 0.68 * Math.pow(Math.abs(u - 0.5) * 2, 1.8))) : 1;
-          for (let j = 0; j < NZ; j++) {
-            const v = j / (NZ - 1) - 0.5;
-            const k = i * NZ + j;
-            const th = (meanH * 0.72 + h[k] * 0.28) * Hcat * hoopTaper;
-            const eg = egMap ? egMap[k] * egDepthScale : 0;
-            const outerOff = Math.max(0.03, th * (1 - 0.5 * p) - eg);
-            const innerOff = Math.max(0.02, th * 0.5 * p);
-            const wRow = Wcur * (shape === 'hoop' ? (0.62 + 0.38 * hoopTaper) : 1);
-            const bx = cx + wx * v * wRow, by = yBase + wy * v * wRow, bz = cz + wz * v * wRow;
-            posArr[k * 3] = bx + tx * outerOff; posArr[k * 3 + 1] = by + ty * outerOff; posArr[k * 3 + 2] = bz + tz * outerOff;
-            posArr[(N + k) * 3] = bx - tx * innerOff; posArr[(N + k) * 3 + 1] = by - ty * innerOff; posArr[(N + k) * 3 + 2] = bz - tz * innerOff;
-          }
-        }
-        pendantBail.visible = false;
-        pendantHalo.visible = false;
-        studPost.visible = false;
-        ringMount.visible = false; // 素圈工序不叠加旧戒托，避免抛光台旁出现游离金色楔块
-        earringWire.visible = shape === 'hoop' && p > 0.72;
-        earringDrop.visible = shape === 'hoop' && p > 0.72;
-        if (earringWire.visible) {
-          earringWire.position.set(0, yBase, czOff + R * 0.88);
-          earringWire.rotation.set(Math.PI / 2, 0, -Math.PI * 0.08);
-          earringDrop.position.set(0, yBase, czOff - R - Hcat * 0.52 - 0.14);
-          earringDrop.rotation.set(Math.PI / 2, 0, 0);
-        }
-        // 项链：旧程序化编链只用于 2D 备用路径；3D 特殊品类用 specialWorkModel，避免两套模型叠在一起
-        const legacyChain = shape === 'chain' && !isSpecialRes;
-        chainLinkGrp.visible = legacyChain;
-        if (legacyChain) {
-          const nL = chainLinks.length;
-          const shown = Math.max(0, Math.min(nL, Math.ceil(p * nL + 0.001)));
-          for (let k = 0; k < nL; k++) {
-            const lk = chainLinks[k];
-            lk.visible = k < shown && p > 0.12;
-            if (!lk.visible) continue;
-            const uu = nL > 1 ? k / (nL - 1) : 0.5;
-            const aa = (uu - 0.5) * A;
-            lk.position.set(R * Math.sin(aa), yBase + 0.055, czOff - R * Math.cos(aa));
-            lk.rotation.set(k % 2 ? Math.PI / 2 : 0, -aa, k % 2 ? 0 : Math.PI / 2);
-          }
-          const showPendant = legacyChain && p > 0.72;
-          chainPendant.visible = showPendant;
-          chainPendantBail.visible = showPendant;
-          if (showPendant) {
-            const pz = czOff - R - Hcat * 0.55;
-            chainPendant.position.set(0, yBase + 0.02, pz);
-            chainPendant.scale.setScalar(1 + (1 - p) * 0.8);
-            chainPendantBail.position.set(0, yBase + 0.06, pz + Hcat * 0.42);
-            chainPendantBail.rotation.x = Math.PI / 2;
-          }
-        } else {
-          chainPendant.visible = false;
-          chainPendantBail.visible = false;
-        }
       }
-
-      if (!(isSpecialRes && cr.stage !== 'melt' && cr.stage !== 'hammer')) {
-        for (let i = 0; i < NX; i++) {
-          const iu = i > 0 ? i - 1 : i, id = i < NX - 1 ? i + 1 : i;
-          for (let j = 0; j < NZ; j++) {
-            const jm = j > 0 ? j - 1 : j, jp = j < NZ - 1 ? j + 1 : j;
-            const k = i * NZ + j;
-            const kd = id * NZ + j, ku = iu * NZ + j, kp = i * NZ + jp, km = i * NZ + jm;
-            _va.set(posArr[kd * 3] - posArr[ku * 3], posArr[kd * 3 + 1] - posArr[ku * 3 + 1], posArr[kd * 3 + 2] - posArr[ku * 3 + 2]);
-            _vb.set(posArr[kp * 3] - posArr[km * 3], posArr[kp * 3 + 1] - posArr[km * 3 + 1], posArr[kp * 3 + 2] - posArr[km * 3 + 2]);
-            _vn.crossVectors(_vb, _va);
-            if (_vn.y < 0 && p < 0.5) _vn.negate();
-            _vn.normalize();
-            norArr[k * 3] = _vn.x; norArr[k * 3 + 1] = _vn.y; norArr[k * 3 + 2] = _vn.z;
-            norArr[(N + k) * 3] = -_vn.x; norArr[(N + k) * 3 + 1] = -_vn.y; norArr[(N + k) * 3 + 2] = -_vn.z;
-          }
-        }
-        posAttr.needsUpdate = true; norAttr.needsUpdate = true;
-        geo.computeBoundingSphere();
-      }
-
-      const ringR = Lcur / (Math.PI * 2);
-      bendGuide.scale.setScalar(ringR);
-      bendGuide.position.z = 0;
     }
 
-    if (isSpecialRes && cr.stage !== 'melt' && cr.stage !== 'hammer') {
-      return; // 特殊模型由 specialWorkMat 与贴片负责，无需刷新基底 workMesh 颜色纹理
+    for (let i = 0; i < NX; i++) {
+      const iu = i > 0 ? i - 1 : i, id = i < NX - 1 ? i + 1 : i;
+      for (let j = 0; j < NZ; j++) {
+        const jm = j > 0 ? j - 1 : j, jp = j < NZ - 1 ? j + 1 : j;
+        const k = i * NZ + j;
+        const kd = id * NZ + j, ku = iu * NZ + j, kp = i * NZ + jp, km = i * NZ + jm;
+        _va.set(posArr[kd * 3] - posArr[ku * 3], posArr[kd * 3 + 1] - posArr[ku * 3 + 1], posArr[kd * 3 + 2] - posArr[ku * 3 + 2]);
+        _vb.set(posArr[kp * 3] - posArr[km * 3], posArr[kp * 3 + 1] - posArr[km * 3 + 1], posArr[kp * 3 + 2] - posArr[km * 3 + 2]);
+        _vn.crossVectors(_vb, _va);
+        if (_vn.y < 0 && p < 0.5) _vn.negate();
+        _vn.normalize();
+        norArr[k * 3] = _vn.x; norArr[k * 3 + 1] = _vn.y; norArr[k * 3 + 2] = _vn.z;
+        norArr[(N + k) * 3] = -_vn.x; norArr[(N + k) * 3 + 1] = -_vn.y; norArr[(N + k) * 3 + 2] = -_vn.z;
+      }
     }
 
     const showHeatCue = cr.stage === 'hammer' && cr.showHeatmap !== false;
@@ -1874,8 +1723,12 @@ export function createScene3D(THREE, container, craft, CFG) {
       const rv = Math.round(Math.max(0, Math.min(1, (burned && burned[k]) ? Math.max(0.84, rough[k]) : rough[k])) * 255);
       roughData[k * 4] = rv; roughData[k * 4 + 1] = rv; roughData[k * 4 + 2] = rv; roughData[k * 4 + 3] = 255;
     }
-    colAttr.needsUpdate = true;
-    roughTex.needsUpdate = true;
+    posAttr.needsUpdate = true; norAttr.needsUpdate = true; colAttr.needsUpdate = true;
+    geo.computeBoundingSphere(); roughTex.needsUpdate = true;
+
+    const ringR = Lcur / (Math.PI * 2);
+    bendGuide.scale.setScalar(ringR);
+    bendGuide.position.z = 0;
   }
 
   // ---- 抛光芯棒与卷圆成型压棒 ----
@@ -3369,10 +3222,8 @@ export function createScene3D(THREE, container, craft, CFG) {
         engravePen.rotation.y = -ang + Math.PI / 2;
         burTip.rotation.y += dt * (engraving ? 64 : 12);
         engraveLight.position.set(toolPos.x + radX * 0.75, toolPos.y + 0.58, toolPos.z + radZ * 0.75);
-        if (engraving) {
-          const sparkChance = resCat === 'buddha' ? 0.35 : 0.17;
-          if (Math.random() < sparkChance) spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, resCat === 'buddha' ? 3 : 2, 0.65);
-        }
+        engraveLight.intensity = engraving ? 24 : 6;
+        if (engraving && Math.random() < 0.17) spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, 2, 0.62);
       } else {
         engraveLight.intensity = 0;
       }
