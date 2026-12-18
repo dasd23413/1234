@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const edge = process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8123';
-const VER = process.env.JJ_VERSION || '20261218m';
+const VER = process.env.JJ_VERSION || '20261218n';
 const outDir = path.join(__dirname, '..', 'acceptance', 'screens');
 fs.mkdirSync(outDir, { recursive: true });
 const ud = process.env.TEMP + '\\jjdl_' + Date.now();

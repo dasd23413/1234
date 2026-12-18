@@ -1,7 +1,7 @@
-import { CFG } from './config.js?v=20261218m';
-import { Craft } from './craft.js?v=20261218m';
-import { Sfx } from './audio.js?v=20261218m';
-import { createScene2D } from './fallback2d.js?v=20261218m';
+import { CFG } from './config.js?v=20261218n';
+import { Craft } from './craft.js?v=20261218n';
+import { Sfx } from './audio.js?v=20261218n';
+import { createScene2D } from './fallback2d.js?v=20261218n';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -34,12 +34,68 @@ const analyticsEvents = (window.__jjxpEvents = window.__jjxpEvents || []);
 function track(ev, props) {
   try { analyticsEvents.push(Object.assign({ ev, at: Date.now(), day: S ? S.day : 0 }, props || {})); if (analyticsEvents.length > 150) analyticsEvents.shift(); } catch (e) {}
 }
+const tapSDK = (typeof window !== 'undefined' && window.tap && typeof window.tap.createRewardedVideoAd === 'function') ? window.tap : null;
+let _tapRewardedAd = null;
+let _tapAdPending = null;
+let _tapAdShowing = false;
+let _tapAdTimer = 0;
+function _settleTapAd(ok) {
+  if (!_tapAdPending) return;
+  const done = _tapAdPending; _tapAdPending = null; _tapAdShowing = false;
+  if (_tapAdTimer) { clearTimeout(_tapAdTimer); _tapAdTimer = 0; }
+  done(ok);
+}
+function _ensureTapRewardedAd() {
+  if (_tapRewardedAd || !tapSDK) return _tapRewardedAd;
+  try {
+    _tapRewardedAd = tapSDK.createRewardedVideoAd({ orientation: 'portrait' });
+    _tapRewardedAd.onClose((res) => {
+      if (res && res.isEnded) { _settleTapAd(true); }
+      else { toast('观看完整视频才能获得奖励哦', 'medium'); _settleTapAd(false); }
+    });
+    _tapRewardedAd.onError((err) => {
+      const code = Number(err && (err.errCode !== undefined ? err.errCode : err.errno));
+      console.warn('TapTap 激励视频失败:', code, err && err.errMsg);
+      _settleTapAd(false);
+    });
+  } catch (e) { console.warn('TapTap 激励视频初始化失败', e); _tapRewardedAd = null; }
+  return _tapRewardedAd;
+}
 const platformApi = {
-  name: (typeof window !== 'undefined' && window.tt) ? 'douyin' : ((typeof window !== 'undefined' && window.wx) ? 'wechat' : 'web'),
+  name: tapSDK ? 'taptap' : ((typeof window !== 'undefined' && window.tt) ? 'douyin' : ((typeof window !== 'undefined' && window.wx) ? 'wechat' : 'web')),
   storage: jjStorage,
-  adsEnabled: false, iapEnabled: false,
-  // 广告/内购预留位：接入宿主 SDK 前统一返回未播放/未开通，不阻塞主流程
-  showRewardedAd: async () => false,
+  adsEnabled: !!tapSDK, iapEnabled: false,
+  // TapTap H5 小游戏激励视频（H5 无需 adUnitId）；普通浏览器无 tap 对象时返回 false，入口自动隐藏
+  showRewardedAd: () => {
+    if (!tapSDK) return Promise.resolve(false);
+    const ad = _ensureTapRewardedAd();
+    if (!ad) return Promise.resolve(false);
+    if (_tapAdShowing && _tapAdPending) return Promise.resolve(false);
+    _tapAdShowing = true;
+    return new Promise((resolve) => {
+      _tapAdPending = resolve;
+      const fail = (err) => {
+        const code = Number(err && (err.errCode !== undefined ? err.errCode : err.errno));
+        console.warn('TapTap 激励视频展示失败:', code, err && err.errMsg);
+        toast('暂无广告，请稍后再试', 'medium');
+        _settleTapAd(false);
+      };
+      _tapAdTimer = setTimeout(() => { if (_tapAdPending) { toast('广告响应超时，请稍后再试', 'medium'); _settleTapAd(false); } }, 120000);
+      try {
+        const p = ad.show();
+        if (p && typeof p.then === 'function') {
+          p.catch(() => {
+            if (!_tapAdPending) return;
+            try {
+              const lp = ad.load();
+              if (lp && typeof lp.then === 'function') lp.then(() => ad.show()).catch(fail);
+              else ad.show();
+            } catch (e) { fail(e); }
+          });
+        }
+      } catch (e) { fail(e); }
+    });
+  },
   showInterstitialAd: async () => false,
   requestPayment: async () => ({ ok: false, reason: 'not_configured' })
 };
@@ -53,7 +109,7 @@ function logClientError(kind, detail) {
 }
 
 function freshLedger() {
-  return { orderRev: 0, tradeRev: 0, scrapRev: 0, goalRev: 0, matCost: 0, penaltyOut: 0, depositIn: 0, depositOut: 0, loanOut: 0, loanIn: 0, ordersDone: 0, ordersFailed: 0 };
+  return { orderRev: 0, tradeRev: 0, scrapRev: 0, goalRev: 0, matCost: 0, penaltyOut: 0, depositIn: 0, depositOut: 0, loanOut: 0, loanIn: 0, ordersDone: 0, ordersFailed: 0, tipRev: 0 };
 }
 function freshScrap() { return { edge: 0.45, dust: 0.25, ash: 0.10 }; }
 function randCat() { return rnd(Object.keys(CFG.categories)); }
@@ -1211,6 +1267,7 @@ function deliver() {
 
   S.cash += balance;
   S.dailyLedger.orderRev += balance;
+  S.dailyLedger.tipRev = (S.dailyLedger.tipRev || 0) + tipTotal;
   S.dailyLedger.ordersDone += 1;
   S.orders += 1; S.ordersDoneTotal += 1;
   S.weekOrders += 1;
@@ -1377,6 +1434,7 @@ function finalizeDay(rent) {
     day: S.day, ordersDone: led.ordersDone, ordersFailed: led.ordersFailed,
     grossRev, matCost: led.matCost, penaltyOut: led.penaltyOut, depositOut, rent, netProfit,
     loanOut: led.loanOut || 0, loanIn: led.loanIn || 0,
+    tipsTotal: led.tipRev || 0, adBonus: 0, adClaimed: false,
     lowCashWarn: S.cash < 0,
     nextEventId: ev.id, weekly
   };
@@ -1872,6 +1930,8 @@ function recoveryHTML() {
 function reportModalHTML() {
   const r = S.lastReport;
   const w = r.weekly;
+  const tipsTotal = Math.max(0, Math.round(r.tipsTotal || 0));
+  const canAdTip = platformApi.adsEnabled && tipsTotal > 0 && !r.adClaimed;
   return `
   <div class="modalMask" data-act="closeReport">
     <div class="modalBox">
@@ -1880,6 +1940,7 @@ function reportModalHTML() {
       <table class="tbl">
         <tr><td colspan="2"><b>营收</b></td></tr>
         <tr><td>营业及交易总入账</td><td>+${fmt(r.grossRev)} 币</td></tr>
+        ${r.adBonus > 0 ? `<tr><td>广告奖励 · 今日小费翻倍</td><td class="okText">+${fmt(r.adBonus)} 币</td></tr>` : ''}
         <tr><td colspan="2"><b>成本</b></td></tr>
         <tr><td>购金与辅材支出</td><td>−${fmt(r.matCost)} 币</td></tr>
         ${r.depositOut > 0 ? `<tr><td>退还定金</td><td class="dangerText">−${fmt(r.depositOut)} 币</td></tr>` : ''}
@@ -1888,11 +1949,46 @@ function reportModalHTML() {
         ${r.loanOut > 0 ? `<tr><td>归还高利贷本息</td><td>−${fmt(r.loanOut)} 币</td></tr>` : ''}
         <tr class="total"><td>本日净现金流</td><td>${r.netProfit >= 0 ? '+' : ''}${fmt(r.netProfit)} 币</td></tr>
       </table>
+      ${tipsTotal > 0 ? `<div class="adBonusBox">
+        <div class="adBonusTitle">今日小费合计 <b>${fmt(tipsTotal)} 币</b></div>
+        ${canAdTip
+          ? `<div class="adBonusSub">观看一段激励视频，今日小费再领一倍（+${fmt(tipsTotal)} 币，每日限一次）</div>
+             <button class="adBonusBtn" data-act="adDoubleTips" type="button">▶ 看视频 · 今日小费翻倍</button>`
+          : (r.adClaimed ? `<div class="adBonusSub okText">已领取广告翻倍小费 +${fmt(r.adBonus)} 币</div>` : '')}
+      </div>` : ''}
       ${r.lowCashWarn ? `<div class="warnBox">⚠️ 当前现金为负（${fmt(S.cash)} 币），请尽快卖出囤金、金条或提纯变现，或找高利贷商人周转！</div>` : ''}
       ${w ? `<div class="weeklyBox"><div class="weeklyGrade">本周评级 ${w.grade}</div><div>${w.text}</div><div class="note">7 日成交 ${w.orders} 单 · 净现金流 ${fmt(w.net)} 币 · 最赚一单：${w.bestName || '—'}（+${fmt(w.best)}）· 金价区间 ${fmt(w.priceMin)}–${fmt(w.priceMax)}</div></div>` : ''}
       <div class="actions"><button class="primary" data-act="closeReport">开启新的一天</button></div>
     </div>
   </div>`;
+}
+
+async function grantAdDoubleTips(btn) {
+  const r = S.lastReport;
+  if (!r || r.adClaimed || !platformApi.adsEnabled) return;
+  const tipsTotal = Math.max(0, Math.round(r.tipsTotal || 0));
+  if (tipsTotal <= 0) return;
+  const oldText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '广告加载中…'; }
+  let ok = false;
+  try { ok = await platformApi.showRewardedAd(); } catch (e) { ok = false; }
+  const cur = S.lastReport;
+  if (!ok || !cur || cur !== r || cur.adClaimed) {
+    if (btn && document.body.contains(btn) && S.lastReport === r) { btn.disabled = false; btn.textContent = oldText || '▶ 看视频 · 今日小费翻倍'; }
+    return;
+  }
+  const bonus = Math.round(tipsTotal * ((CFG.economy.rewardedAdTipMul || 2) - 1));
+  cur.adClaimed = true;
+  cur.adBonus = bonus;
+  cur.grossRev += bonus;
+  cur.netProfit += bonus;
+  S.weekNet += bonus;
+  S.cash += bonus;
+  saveNow();
+  sfx.chime(true);
+  toast(`已领取今日小费翻倍 +${fmt(bonus)} 币`, 'medium');
+  track('ad_rewarded', { placement: 'day_report_tip_double', bonus });
+  render();
 }
 
 function bankruptModalHTML() {
@@ -2632,6 +2728,7 @@ function bind() {
     else if (act === 'deliver') deliver();
     else if (act === 'failOrder') failOrder();
     else if (act === 'nextday') nextDay();
+    else if (act === 'adDoubleTips') { grantAdDoubleTips(btn); }
     else if (act === 'restartGame') restartGame();
     else if (act === 'closeReport') {
       if (btn.classList.contains('modalMask') && e.target !== btn) return;
@@ -2662,7 +2759,7 @@ async function boot() {
   }
   if (THREE && typeof THREE.WebGLRenderer === 'function') {
     try {
-      const mod = await import('./scene3d.js?v=20261218m');
+      const mod = await import('./scene3d.js?v=20261218n');
       scene = mod.createScene3D(THREE, $('stage'), craft, CFG);
       sceneMode = '3d';
     } catch (e) { console.warn('3D 初始化失败，切换 2D 备用模式', e); THREE = null; }

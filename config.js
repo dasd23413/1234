@@ -96,6 +96,7 @@ export const CFG = {
     scrapDeductMult: 0.96,    // 废料按当日行情卖出价(96%)抵扣手工费
     hotCatTipRate: 0.10,      // 每日流行款小费
     fabTip: 80,               // 口碑发酵小费
+    rewardedAdTipMul: 2,      // 日结激励视频：今日小费翻倍倍数（每日限一次）
     hotCustomerWeights: { job: 55, used: 15, buyBar: 10, sellBar: 5, buyJewel: 8, sellJewel: 7 },
     tradeCaps: { usedGramsMax: 30, barGramsMax: 20 }
   },

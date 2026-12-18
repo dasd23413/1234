@@ -694,3 +694,35 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+
+/* TapTap 日结激励视频：今日小费翻倍 */
+.adBonusBox {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(232, 190, 107, 0.55);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(232, 190, 107, 0.16), rgba(232, 190, 107, 0.05));
+  text-align: center;
+}
+.adBonusTitle { font-size: 14px; color: var(--ink, #2b2620); }
+.adBonusTitle b { color: #b07a18; font-size: 17px; }
+.adBonusSub { margin-top: 4px; font-size: 12px; line-height: 1.5; color: #6e6252; }
+.adBonusBtn {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e8be6b, #c9912f);
+  color: #2c2314;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.adBonusBtn:disabled { opacity: 0.65; cursor: default; }
+@media (max-width: 420px) {
+  .adBonusBox { padding: 10px 10px; margin: 8px 0 10px; }
+  .adBonusSub { font-size: 11px; }
+}
