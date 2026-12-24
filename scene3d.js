@@ -1718,6 +1718,13 @@ export function createScene3D(THREE, container, craft, CFG) {
       const ev = egMap ? egMap[k] : 0;
       const em = egMask ? egMask[k] : 0;
       const df = egDef ? egDef[k] : 0;
+      // 取雕刻深度的局部梯度，给沟槽肩部增加窄而克制的金色切削高光。
+      const ei = Math.floor(k / NZ), ej = k % NZ;
+      const eL = egMap ? egMap[Math.max(0, ei - 1) * NZ + ej] : 0;
+      const eR = egMap ? egMap[Math.min(NX - 1, ei + 1) * NZ + ej] : 0;
+      const eD = egMap ? egMap[ei * NZ + Math.max(0, ej - 1)] : 0;
+      const eU = egMap ? egMap[ei * NZ + Math.min(NZ - 1, ej + 1)] : 0;
+      const egRim = Math.min(1, Math.hypot(eR - eL, eU - eD) * 3.2);
       if (cr.stage === 'melt') {
         tempColor(temp[k], _c);
       } else if (showHeatCue) {
@@ -1759,6 +1766,13 @@ export function createScene3D(THREE, container, craft, CFG) {
         const sh = 1 - ev * 0.48;
         _c[0] *= sh; _c[1] *= sh; _c[2] *= sh * 0.90;
       }
+      if (cr.stage === 'engrave' && ev > 0.035) {
+        // 沟槽边缘反射暖金切削光，沟底保持深色；不改实际雕刻深度和评分数据。
+        const rim = egRim * Math.min(1, ev * 2.4);
+        _c[0] += (1.0 - _c[0]) * rim * 0.30;
+        _c[1] += (0.72 - _c[1]) * rim * 0.24;
+        _c[2] += (0.30 - _c[2]) * rim * 0.18;
+      }
       // 偏离纹样的乱刀划痕：始终保留为暗红褐瑕疵，抛亮后也看得见
       if (df > 0.025) {
         const f = Math.min(1, df * 1.5);
@@ -1768,7 +1782,9 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       colArr[k * 3] = _c[0]; colArr[k * 3 + 1] = _c[1]; colArr[k * 3 + 2] = _c[2];
       colArr[(N + k) * 3] = _c[0] * 0.74; colArr[(N + k) * 3 + 1] = _c[1] * 0.74; colArr[(N + k) * 3 + 2] = _c[2] * 0.74;
-      const rv = Math.round(Math.max(0, Math.min(1, (burned && burned[k]) ? Math.max(0.84, rough[k]) : rough[k])) * 255);
+      // 切削沟底保留轻微哑光，与抛光平面形成材质反差，细节随雕刻深度自然增强。
+      const grooveRough = cr.stage === 'engrave' ? Math.max(rough[k], Math.min(0.72, 0.34 + ev * 0.30)) : rough[k];
+      const rv = Math.round(Math.max(0, Math.min(1, (burned && burned[k]) ? Math.max(0.84, grooveRough) : grooveRough)) * 255);
       roughData[k * 4] = rv; roughData[k * 4 + 1] = rv; roughData[k * 4 + 2] = rv; roughData[k * 4 + 3] = 255;
     }
     posAttr.needsUpdate = true; norAttr.needsUpdate = true; colAttr.needsUpdate = true;
