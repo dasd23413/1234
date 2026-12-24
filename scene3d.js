@@ -1815,6 +1815,11 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   const weldLight = new THREE.PointLight(0xffe7a8, 0, 16, 2); weldLight.position.set(0, 1.8, 0); scene.add(weldLight);
   const polishLight = new THREE.PointLight(0xfff6e5, 0, 10, 2); scene.add(polishLight);
+  // 抛光专用移动软箱反射光：在金面上扫出连续高光，帮助玩家读出抛光前后的粗糙度差异。
+  const polishSweepLight = new THREE.DirectionalLight(0xffedcf, 0);
+  polishSweepLight.position.set(0, 7.5, 5.5);
+  polishSweepLight.target.position.set(0, GROUND + 0.25, 0);
+  scene.add(polishSweepLight, polishSweepLight.target);
 
   // ---- 电子秤 ----
   const scaleGrp = new THREE.Group();
@@ -3368,6 +3373,15 @@ export function createScene3D(THREE, container, craft, CFG) {
 
       // 电动旋转抛光笔
       const polishing = inPolish && pointer && pointer.down && pointer.u != null;
+      if (inPolish && craftRef) {
+        const polishCoverage = craftRef.polishMetrics ? clamp(craftRef.polishMetrics().coverage || 0, 0, 1) : 0;
+        const sweep = time * 0.42;
+        polishSweepLight.position.set(workGroup.position.x + Math.sin(sweep) * 4.8, GROUND + 7.2, workGroup.position.z + 4.8 + Math.cos(sweep) * 1.2);
+        polishSweepLight.target.position.set(workGroup.position.x, workGroup.position.y + 0.28, workGroup.position.z);
+        polishSweepLight.intensity = 0.24 + polishCoverage * 0.34;
+      } else {
+        polishSweepLight.intensity = 0;
+      }
       rotaryPen.visible = inPolish && hasPtr;
       if (inPolish && hasPtr) {
         const ang = Math.atan2(toolPos.x, toolPos.z);
