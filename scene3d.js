@@ -3137,7 +3137,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         torch.position.set(toolPos.x, toolPos.y + 0.02, toolPos.z);
         torch.rotation.set(-0.34, 0, 0.20);
       }
-      torchLight.intensity = heating ? 40 + Math.sin(time * 42) * 10 : ((inMelt || recTorchOn) ? 5 : 0);
+      // 火焰与照明使用同一组连续波形，避免逐帧随机缩放造成的“闪烁噪点”，让火焰像稳定燃烧而非抖动贴片。
+      const flamePulse = Math.sin(time * 23.0) * 0.045 + Math.sin(time * 37.0 + 0.8) * 0.025;
+      const flameSway = Math.sin(time * 8.5) * 0.035 + Math.sin(time * 13.0 + 1.2) * 0.018;
+      torchLight.intensity = heating ? 40 + Math.sin(time * 42) * 6 + flamePulse * 28 : ((inMelt || recTorchOn) ? 5 : 0);
+      flameAnchor.rotation.z = heating ? flameSway : Math.sin(time * 2.4) * 0.012;
       let heatFlameK = 0.35;
       if (inMelt && craftRef) heatFlameK = Math.max(0, Math.min(1, (craftRef.meltMetrics().tAvg - 250) / 750));
       else if (recTorchOn) heatFlameK = Math.max(0, Math.min(1, ((rec.temp || 25) - 100) / 900));
@@ -3146,9 +3150,11 @@ export function createScene3D(THREE, container, craft, CFG) {
       const showFlame = torch.visible;
       flame.visible = heating; flameCore.visible = heating; flameBlue.visible = showFlame;
       if (heating) {
-        flame.scale.set(fk * (0.95 + Math.random() * 0.16), fk * (1.06 + Math.random() * 0.28), fk * (0.95 + Math.random() * 0.16));
-        flameCore.scale.setScalar(0.64 + heatFlameK * 0.34 + Math.random() * 0.08);
-        flameBlue.scale.setScalar(0.72 + heatFlameK * 0.18 + Math.random() * 0.06);
+        const flameWidth = 1 + flamePulse;
+        const flameHeight = 1 + flamePulse * 1.8 + Math.sin(time * 17.0) * 0.035;
+        flame.scale.set(fk * flameWidth, fk * flameHeight, fk * flameWidth);
+        flameCore.scale.setScalar(0.64 + heatFlameK * 0.34 + flamePulse * 0.55);
+        flameBlue.scale.setScalar(0.72 + heatFlameK * 0.18 + flamePulse * 0.35);
         // 低温蓝焰 → 高温橙黄焰，避免过曝发白
         setSRGB(flame.material.color, 0.50 + heatFlameK * 0.50, 0.74 + heatFlameK * 0.22, 1.0 - heatFlameK * 0.52);
         flame.material.opacity = 0.88 + heatFlameK * 0.08;
@@ -3165,8 +3171,9 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
       } else if (showFlame) {
         // 未按压时的蓝焰引火，让玩家一眼看出火枪喷嘴位置与朝向
-        flame.scale.set(0.55 + Math.random() * 0.06, 0.62 + Math.random() * 0.08, 0.55 + Math.random() * 0.06);
-        flameBlue.scale.setScalar(0.92 + Math.random() * 0.06);
+        const pilotFlicker = 1 + Math.sin(time * 11.0) * 0.025;
+        flame.scale.set(0.55 * pilotFlicker, 0.62 * (1 + Math.sin(time * 14.0) * 0.035), 0.55 * pilotFlicker);
+        flameBlue.scale.setScalar(0.92 + Math.sin(time * 9.0) * 0.025);
         setSRGB(flame.material.color, 0.45, 0.70, 1.0);
         flame.material.opacity = 0.58;
         setSRGB(flameBlue.material.color, 0.42, 0.72, 1.0);
