@@ -3233,7 +3233,7 @@ export function createScene3D(THREE, container, craft, CFG) {
           bendSparkAcc += dt;
           while (bendSparkAcc >= 0.085) { bendSparkAcc -= 0.085; spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55); }
         } else bendSparkAcc = 0;
-      }
+      } else bendSparkAcc = 0;
 
       // 电动旋转抛光笔
       const polishing = inPolish && pointer && pointer.down && pointer.u != null;
@@ -3254,6 +3254,7 @@ export function createScene3D(THREE, container, craft, CFG) {
         } else { polishSparkAcc = 0; polishWaveAcc = 0; }
       } else {
         polishLight.intensity = 0;
+        polishSparkAcc = 0; polishWaveAcc = 0;
       }
 
       // 高频微雕电刻笔
@@ -3274,6 +3275,7 @@ export function createScene3D(THREE, container, craft, CFG) {
         } else engraveSparkAcc = 0;
       } else {
         engraveLight.intensity = 0;
+        engraveSparkAcc = 0;
       }
 
       if (!inPolish && !inEngrave) {
