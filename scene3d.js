@@ -3128,7 +3128,7 @@ export function createScene3D(THREE, container, craft, CFG) {
       mandrel.visible = false;
       fixtureGrp.visible = false;
       bendGuide.visible = inBend && !isFlatPiece && craftRef && !craftRef.bendDone;
-      giftBox.visible = resultLike;
+      // 新陈列台取代旧大礼盒底板；两者同坐标，旧盒体必须隐藏以免遮挡首饰。\n      giftBox.visible = false;
       displayStage.visible = resultLike;
       const displayCat = (craftRef && craftRef.category) || resCat || 'ring';
       for (const [cat, support] of Object.entries(displaySupports)) support.visible = resultLike && cat === displayCat;
@@ -3150,9 +3150,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
         giftRevealT = Math.min(1, giftRevealT + dt / 0.62);
         const revealE = 1 - Math.pow(1 - giftRevealT, 3);
-        giftBox.scale.setScalar(0.82 + 0.18 * revealE);
-        giftBox.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.12;
-        giftBox.rotation.y = -0.08 * (1 - revealE);
+        giftBox.scale.setScalar(1);
+        giftBox.position.y = GROUND;
+        giftBox.rotation.y = 0;
+        displayStage.scale.setScalar(0.82 + 0.18 * revealE);
+        displayStage.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.08;
         standLight.intensity = 25 + 13 * revealE;
       } else {
         giftRevealActive = false;
@@ -3160,6 +3162,8 @@ export function createScene3D(THREE, container, craft, CFG) {
         giftBox.scale.setScalar(1);
         giftBox.position.y = GROUND;
         giftBox.rotation.y = 0;
+        displayStage.scale.setScalar(1);
+        displayStage.position.y = GROUND;
         standLight.intensity = 0;
         displayAccentLight.intensity = 0;
       }
