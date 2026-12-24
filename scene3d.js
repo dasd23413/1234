@@ -2474,13 +2474,19 @@ export function createScene3D(THREE, container, craft, CFG) {
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
   let strikePower = 1, strikeDur = 0.17;
   let pendingStrikePoint = null, pendingStrikeImpact = false, pendingStrikeCallback = null;
-  let hammerContactT = 0;
+  let hammerContactT = 0, hammerRippleT = 0;
   const hammerContactMat = new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
   const hammerContactRing = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.23, 32), hammerContactMat);
   hammerContactRing.rotation.x = -Math.PI / 2;
   hammerContactRing.visible = false;
   hammerContactRing.renderOrder = 8;
   scene.add(hammerContactRing);
+  const hammerRippleMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const hammerRippleRing = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.235, 40), hammerRippleMat);
+  hammerRippleRing.rotation.x = -Math.PI / 2;
+  hammerRippleRing.visible = false;
+  hammerRippleRing.renderOrder = 9;
+  scene.add(hammerRippleRing);
   let lastCustCid = null, custApproachT = 1, lastReactSeq = -1, custReactType = null, custReactT = 0;
   let inspectYaw = 0, inspectPitch = 0.35, inspectVelYaw = 0, inspectVelPitch = 0, inspectPauseT = 0;
   let prevReadyStage = '', prevReadyVal = false;
@@ -3382,6 +3388,13 @@ export function createScene3D(THREE, container, craft, CFG) {
             hammerContactMat.opacity = heavy ? 0.86 : 0.62;
             hammerContactT = 1;
             hammerContactRing.visible = true;
+            // 第二道更细的外扩应力环稍后跟进，形成金属受力向外传递的连续读感。
+            hammerRippleRing.position.set(p.px, p.py + 0.048, p.pz);
+            hammerRippleRing.scale.setScalar(0.16);
+            hammerRippleMat.color.setHex(heavy ? 0xffc45c : 0xffe6ae);
+            hammerRippleMat.opacity = heavy ? 0.66 : 0.44;
+            hammerRippleT = 1;
+            hammerRippleRing.visible = true;
           }
           shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
           pendingStrikeImpact = false;
@@ -3401,6 +3414,17 @@ export function createScene3D(THREE, container, craft, CFG) {
           hammerContactT = 0;
           hammerContactRing.visible = false;
           hammerContactMat.opacity = 0;
+        }
+      }
+      if (hammerRippleT > 0) {
+        hammerRippleT = Math.max(0, hammerRippleT - dt / 0.34);
+        const rippleE = 1 - Math.pow(1 - hammerRippleT, 2);
+        hammerRippleRing.scale.setScalar(0.16 + (1 - rippleE) * 1.48);
+        hammerRippleMat.opacity = (hammerRippleT > 0 ? 0.66 : 0) * Math.pow(hammerRippleT, 1.5);
+        if (hammerRippleT <= 0 || !inHammer) {
+          hammerRippleT = 0;
+          hammerRippleRing.visible = false;
+          hammerRippleMat.opacity = 0;
         }
       }
 
