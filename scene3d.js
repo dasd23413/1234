@@ -24,7 +24,7 @@ export function createScene3D(THREE, container, craft, CFG) {
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true
   });
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(isSoftwareGl ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -362,7 +362,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   const matPad = new THREE.Mesh(matGeo, new THREE.MeshStandardMaterial({ color: 0x2b414f, roughness: 0.78, metalness: 0.08 }));
   matPad.position.set(0, -0.06 - matGeo.boundingBox.min.y, 0.6);
   scene.add(matPad);
-  const matGraphic = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 8.2), new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const matGraphic = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 8.2), new THREE.MeshStandardMaterial({ color: 0xc5d0d6, map: matTex, roughness: 0.72, metalness: 0.025, polygonOffset: true, polygonOffsetFactor: -1 }));
   matGraphic.rotation.x = -Math.PI / 2; matGraphic.position.set(0, GROUND + 0.03, 0.6);
   scene.add(matGraphic);
 
@@ -2334,11 +2334,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         _camDesired.set(0.15, dn * 0.80, dn * 0.56);
         _lookDesired.set(0.0, 0.16, -0.02);
       } else if (flatShape) {
-        const df = Math.max(portrait ? 7.4 : 6.6, Math.min(d * 0.72, 9.2));
+        const df = Math.max(portrait ? 6.8 : 5.9, Math.min(d * 0.62, 8.0));
         _camDesired.set(0.55, df * 0.58, df * 0.74);
         _lookDesired.set(0.02, portrait ? 1.5 : 1.32, 0.10);
       } else {
-        const de = Math.max(portrait ? 4.8 : 5.2, Math.min(d * 0.52, portrait ? 6.4 : 7.4));
+        const de = Math.max(portrait ? 4.25 : 3.85, Math.min(d * 0.42, portrait ? 5.6 : 5.4));
         _camDesired.set(0.40, de * 0.58, de * 0.74);
         _lookDesired.set(0.02, portrait ? 0.50 : 0.45, 0.06);
       }
