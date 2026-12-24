@@ -24,7 +24,7 @@ export function createScene3D(THREE, container, craft, CFG) {
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true
   });
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(isSoftwareGl ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -34,7 +34,7 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xeae4da);
-  scene.fog = new THREE.Fog(0xeae4da, 38, 92);
+  scene.fog = new THREE.Fog(0xeae4da, 62, 148);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
 
   // ---- 明亮精品店工作室环境贴图（确保亮色背景下 24K 金高光锐利饱满、反光层次自然） ----
@@ -76,19 +76,19 @@ export function createScene3D(THREE, container, craft, CFG) {
   pmrem0.dispose();
 
   // 日光感三点布光 + 柔和轮廓光
-  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc8bba8, 0.96));
-  const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.82);
+  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc8bba8, 1.08));
+  const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.05);
   keyLight.position.set(8, 16, 10);
   scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0xdfeeff, 0.72);
+  const fillLight = new THREE.DirectionalLight(0xdfeeff, 0.86);
   fillLight.position.set(-10, 9, -4);
   scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.62);
+  const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.78);
   rimLight.position.set(0, 8, -12);
   scene.add(rimLight);
 
   // ---- 程序化纹理（拉丝法线 / 地板砖 / 暖橡木 / 大理石台面 / 墙面护墙板） ----
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   function makeBrushedNormalTex() {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const cx = cv.getContext('2d');
@@ -362,7 +362,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   const matPad = new THREE.Mesh(matGeo, new THREE.MeshStandardMaterial({ color: 0x2b414f, roughness: 0.78, metalness: 0.08 }));
   matPad.position.set(0, -0.06 - matGeo.boundingBox.min.y, 0.6);
   scene.add(matPad);
-  const matGraphic = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 8.2), new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const matGraphic = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 8.2), new THREE.MeshStandardMaterial({ color: 0xc5d0d6, map: matTex, roughness: 0.72, metalness: 0.025, polygonOffset: true, polygonOffsetFactor: -1 }));
   matGraphic.rotation.x = -Math.PI / 2; matGraphic.position.set(0, GROUND + 0.03, 0.6);
   scene.add(matGraphic);
 
@@ -2334,11 +2334,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         _camDesired.set(0.15, dn * 0.80, dn * 0.56);
         _lookDesired.set(0.0, 0.16, -0.02);
       } else if (flatShape) {
-        const df = Math.max(portrait ? 7.4 : 6.6, Math.min(d * 0.72, 9.2));
+        const df = Math.max(portrait ? 6.8 : 5.9, Math.min(d * 0.62, 8.0));
         _camDesired.set(0.55, df * 0.58, df * 0.74);
         _lookDesired.set(0.02, portrait ? 1.5 : 1.32, 0.10);
       } else {
-        const de = Math.max(portrait ? 4.8 : 5.2, Math.min(d * 0.52, portrait ? 6.4 : 7.4));
+        const de = Math.max(portrait ? 3.35 : 2.85, Math.min(d * 0.34, portrait ? 4.4 : 4.0));
         _camDesired.set(0.40, de * 0.58, de * 0.74);
         _lookDesired.set(0.02, portrait ? 0.50 : 0.45, 0.06);
       }
