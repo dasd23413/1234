@@ -1078,6 +1078,8 @@ export function createScene3D(THREE, container, craft, CFG) {
   const dustPos = new Float32Array(DP * 3), dustVel = new Float32Array(DP * 3), dustLife = new Float32Array(DP);
   for (let i = 0; i < DP; i++) { dustPos[i * 3 + 1] = -20; dustMesh.setMatrixAt(i, zeroM); }
   let dustCursor = 0, dustAcc = 0;
+  // 工具火花按真实时间发射，避免不同帧率下特效密度变化。
+  let bendSparkAcc = 0, polishSparkAcc = 0, polishWaveAcc = 0, engraveSparkAcc = 0;
 
   const SP = 72;
   const sparkMesh = new THREE.InstancedMesh(
@@ -3227,7 +3229,10 @@ export function createScene3D(THREE, container, craft, CFG) {
         bendToolGrp.position.set(toolPos.x, toolPos.y + (bending ? 0.075 : 0.24), toolPos.z);
         bendToolGrp.rotation.set(0, -ang + Math.PI / 2, bending ? -0.13 : 0);
         bendToolGrp.scale.setScalar(0.86);
-        if (bending && Math.random() < 0.22) spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55);
+        if (bending) {
+          bendSparkAcc += dt;
+          while (bendSparkAcc >= 0.085) { bendSparkAcc -= 0.085; spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55); }
+        } else bendSparkAcc = 0;
       }
 
       // 电动旋转抛光笔
@@ -3242,8 +3247,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         buffTip.rotation.y += dt * (polishing ? 46 : 8);
         polishLight.position.set(toolPos.x + radX * 0.9, toolPos.y + 0.75, toolPos.z + radZ * 0.9);
         polishLight.intensity = polishing ? 26 : 8;
-        if (polishing && Math.random() < 0.13) spawnSparks(toolPos.x, toolPos.y + 0.02, toolPos.z, 2, 0.62);
-        if (polishing && Math.random() < 0.10) spawnWave(toolPos.x, toolPos.y + 0.01, toolPos.z, 0.42, 0xfff3c4);
+        if (polishing) {
+          polishSparkAcc += dt; polishWaveAcc += dt;
+          while (polishSparkAcc >= 0.085) { polishSparkAcc -= 0.085; spawnSparks(toolPos.x, toolPos.y + 0.02, toolPos.z, 2, 0.62); }
+          while (polishWaveAcc >= 0.12) { polishWaveAcc -= 0.12; spawnWave(toolPos.x, toolPos.y + 0.01, toolPos.z, 0.42, 0xfff3c4); }
+        } else { polishSparkAcc = 0; polishWaveAcc = 0; }
       } else {
         polishLight.intensity = 0;
       }
@@ -3260,7 +3268,10 @@ export function createScene3D(THREE, container, craft, CFG) {
         burTip.rotation.y += dt * (engraving ? 64 : 12);
         engraveLight.position.set(toolPos.x + radX * 0.75, toolPos.y + 0.58, toolPos.z + radZ * 0.75);
         engraveLight.intensity = engraving ? 24 : 6;
-        if (engraving && Math.random() < 0.17) spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, 2, 0.62);
+        if (engraving) {
+          engraveSparkAcc += dt;
+          while (engraveSparkAcc >= 0.075) { engraveSparkAcc -= 0.075; spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, 2, 0.62); }
+        } else engraveSparkAcc = 0;
       } else {
         engraveLight.intensity = 0;
       }
