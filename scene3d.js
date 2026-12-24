@@ -306,6 +306,32 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   scene.add(shopRoom);
 
+  // 精品工坊空气微尘：低密度金色浮尘，增强窗边体积感；实例化以控制绘制开销
+  const moteCount = 28;
+  const moteGeo = new THREE.SphereGeometry(0.022, 6, 5);
+  const moteMat = new THREE.MeshBasicMaterial({
+    color: 0xffe3a3, transparent: true, opacity: 0.34, depthWrite: false
+  });
+  const ambientMotes = new THREE.InstancedMesh(moteGeo, moteMat, moteCount);
+  ambientMotes.frustumCulled = false;
+  const moteDummy = new THREE.Object3D();
+  const moteSeeds = Array.from({ length: moteCount }, (_, i) => ({
+    x: -13.5 + ((i * 37) % 270) / 10,
+    y: 0.65 + ((i * 19) % 69) / 10,
+    z: -9.4 + ((i * 23) % 78) / 10,
+    phase: i * 2.399,
+    drift: 0.12 + (i % 5) * 0.035,
+    size: 0.55 + (i % 4) * 0.18
+  }));
+  for (let i = 0; i < moteCount; i++) {
+    moteDummy.position.set(moteSeeds[i].x, moteSeeds[i].y, moteSeeds[i].z);
+    moteDummy.scale.setScalar(0.001);
+    moteDummy.updateMatrix();
+    ambientMotes.setMatrixAt(i, moteDummy.matrix);
+  }
+  ambientMotes.instanceMatrix.needsUpdate = true;
+  scene.add(ambientMotes);
+
   // ---- 前景：高质感浅木工作台 + 手机维修店同款“防静电分区维修垫” ----
   const benchGroup = new THREE.Group();
   const benchTop = new THREE.Mesh(new THREE.BoxGeometry(28, 1.8, 11.5), woodOakMat);
@@ -2433,6 +2459,27 @@ export function createScene3D(THREE, container, craft, CFG) {
       const md = modeArg || 'work';
       const extra = extraArg || {};
       const shopLike = md === 'shop' || md === 'order';
+
+      // 空气微尘沿窗边缓慢漂浮；工序中降低存在感，避免干扰精细操作
+      ambientMotes.visible = !inRec;
+      const moteVisibility = shopLike ? 1 : 0.58;
+      moteMat.opacity = (shopLike ? 0.34 : 0.20);
+      for (let i = 0; i < moteCount; i++) {
+        const m = moteSeeds[i];
+        const driftT = time * m.drift + m.phase;
+        moteDummy.position.set(
+          m.x + Math.sin(driftT * 0.72) * 0.34,
+          0.65 + ((m.y - 0.65 + time * (0.10 + (i % 3) * 0.025)) % 6.9),
+          m.z + Math.cos(driftT * 0.54) * 0.24
+        );
+        const pulse = 0.72 + Math.sin(time * 1.7 + m.phase) * 0.28;
+        const s = 0.022 * m.size * pulse * moteVisibility;
+        moteDummy.scale.setScalar(s);
+        moteDummy.rotation.set(driftT * 0.2, driftT * 0.13, 0);
+        moteDummy.updateMatrix();
+        ambientMotes.setMatrixAt(i, moteDummy.matrix);
+      }
+      ambientMotes.instanceMatrix.needsUpdate = true;
       const resultLike = md === 'result' || md === 'done';
       const inRec = md === 'recovery';
       const rec = extra.rec || null;
