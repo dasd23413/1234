@@ -2239,6 +2239,30 @@ export function createScene3D(THREE, container, craft, CFG) {
       _lookDesired.set(-0.3, 0.55, 0.4);
     }
 
+    // 工序电影化镜头：轻微的轨道呼吸与构图偏移，保持指针命中区域稳定，不改变玩法相机逻辑。
+    if (md === 'work') {
+      if (stage === 'melt') {
+        _camDesired.x += Math.sin(time * 0.34) * 0.075;
+        _camDesired.y += Math.sin(time * 0.27 + 0.6) * 0.035;
+        _lookDesired.x += Math.sin(time * 0.34 + 0.4) * 0.035;
+      } else if (stage === 'hammer' || stage === 'bend') {
+        const cadence = stage === 'hammer' ? 0.42 : 0.30;
+        _camDesired.x += Math.sin(time * cadence) * 0.055;
+        _camDesired.z += Math.cos(time * cadence * 0.72) * 0.035;
+        _lookDesired.x += Math.sin(time * cadence + 0.5) * 0.025;
+      } else if (stage === 'engrave' || stage === 'polish') {
+        _camDesired.x += Math.sin(time * 0.24) * 0.035;
+        _camDesired.y += Math.sin(time * 0.31 + 0.8) * 0.025;
+        _lookDesired.x += Math.sin(time * 0.24 + 0.6) * 0.018;
+      }
+    } else if (md === 'result' || md === 'done') {
+      // 成品展示采用缓慢的侧向环绕感，配合既有金属环境反射，不旋转工件本身。
+      const revealPhase = time * 0.16;
+      _camDesired.x += Math.sin(revealPhase) * (portrait ? 0.18 : 0.26);
+      _camDesired.z += (Math.cos(revealPhase) - 1) * (portrait ? 0.10 : 0.14);
+      _lookDesired.x += Math.sin(revealPhase + 0.35) * 0.045;
+    }
+
     const k = 1 - Math.exp(-5.8 * dt);
     camera.position.lerp(_camDesired, k);
     _lookTarget.lerp(_lookDesired, k);
