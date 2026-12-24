@@ -755,11 +755,29 @@ export function createScene3D(THREE, container, craft, CFG) {
   const armJointGeo = new THREE.SphereGeometry(0.18, 14, 12);
   const armSleeveGeo = new THREE.CapsuleGeometry(0.155, 0.52, 6, 12);
   const handGeo = new THREE.SphereGeometry(0.14, 12, 10);
+  const fingerGeo = new THREE.CapsuleGeometry(0.035, 0.105, 3, 7);
+  const makeCustomerHand = () => {
+    const hand = new THREE.Group();
+    const palm = new THREE.Mesh(handGeo, custSkinMat);
+    palm.scale.set(0.88, 0.78, 0.72);
+    hand.add(palm);
+    for (let i = 0; i < 4; i++) {
+      const finger = new THREE.Mesh(fingerGeo, custSkinMat);
+      finger.position.set(-0.092 + i * 0.061, -0.105, 0.012);
+      finger.rotation.z = (i - 1.5) * 0.075;
+      hand.add(finger);
+    }
+    const thumb = new THREE.Mesh(fingerGeo, custSkinMat);
+    thumb.position.set(-0.145, -0.015, 0.018);
+    thumb.rotation.z = -0.85;
+    hand.add(thumb);
+    return hand;
+  };
   const custArmPivotL = new THREE.Group();
   custArmPivotL.position.set(-0.80, 2.46, 0.02);
   custArmPivotL.add(new THREE.Mesh(armJointGeo, custCoatMat));
   const armL = new THREE.Mesh(armSleeveGeo, custCoatMat); armL.position.set(0, -0.34, 0); custArmPivotL.add(armL);
-  const handL = new THREE.Mesh(handGeo, custSkinMat); handL.position.set(0, -0.72, 0); custArmPivotL.add(handL);
+  const handL = makeCustomerHand(); handL.position.set(0, -0.72, 0); custArmPivotL.add(handL);
   custArmPivotL.rotation.z = -0.10;
   custGrp.add(custArmPivotL);
 
@@ -767,7 +785,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   custArmPivotR.position.set(0.80, 2.46, 0.02);
   custArmPivotR.add(new THREE.Mesh(armJointGeo, custCoatMat));
   const armR = new THREE.Mesh(armSleeveGeo, custCoatMat); armR.position.set(0, -0.34, 0); custArmPivotR.add(armR);
-  const handR = new THREE.Mesh(handGeo, custSkinMat); handR.position.set(0, -0.72, 0); custArmPivotR.add(handR);
+  const handR = makeCustomerHand(); handR.position.set(0, -0.72, 0); custArmPivotR.add(handR);
   custArmPivotR.rotation.z = 0.10;
   custGrp.add(custArmPivotR);
 
@@ -2625,6 +2643,13 @@ export function createScene3D(THREE, container, craft, CFG) {
         browR.rotation.z = -browTilt;
         custArmPivotL.rotation.x = armRotLX;
         custArmPivotR.rotation.x = armRotRX;
+        // 手腕与手指跟随情绪动作：展示时掌心微开，开心时轻轻挥手，避免手臂像硬杆。
+        const gesturePulse = custReactT > 0 && custReactType === 'happy'
+          ? Math.sin((1 - custReactT / 0.95) * Math.PI * 5) : 0;
+        handL.rotation.set(-0.12 + gesturePulse * 0.18, 0.08, -0.08 + gesturePulse * 0.22);
+        handR.rotation.set(-0.10 - gesturePulse * 0.16, -0.06, 0.08 - gesturePulse * 0.20);
+        handL.scale.setScalar(showDeliveryCust ? 1.04 : 1);
+        handR.scale.setScalar(showDeliveryCust ? 1.04 : 1);
 
         custTray.position.set(0, 0.27, -4.35 - 0.9 * (1 - moveE));
         custSamplePreview.grp.position.set(0, 0.42, -4.35 - 0.9 * (1 - moveE));
