@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#171310">
+<title>金匠小铺 · ATELIER AURUM 重制版</title>
+<meta name="description" content="沉浸式 3D 金匠工作室模拟经营：沟通、设计报价、采购、工艺规划、八道工序、检验交付。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23241b12'/%3E%3Ccircle cx='16' cy='19' r='8' fill='none' stroke='%23e8be6b' stroke-width='3.5'/%3E%3Cpath d='M16 3l4 6h-8z' fill='%23bfe3ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="vignette"></div>
+
+  <header id="topbar" class="hidden">
+    <div class="brand"><span class="brandEn">ATELIER AURUM</span><span class="brandZh">金匠小铺</span></div>
+    <div class="stats">
+      <span class="stat"><em>第</em><b id="sDay">1</b><em>日</em></span>
+      <span class="stat"><em>资金</em><b id="sCash">0</b></span>
+      <span class="stat"><em>声望</em><b id="sRep">0</b></span>
+      <span class="stat"><em>金价</em><b id="sGoldPrice">—</b><em>/g</em></span>
+      <span class="stat"><em>金库存</em><b id="sGoldStock">0g</b></span>
+      <span class="stat hideSm"><em>工具</em><b id="sTool">Lv1</b></span>
+    </div>
+    <div class="topBtns">
+      <button id="btnSound" class="iconBtn" type="button" title="音效开关">♪</button>
+      <button id="btnQuality" class="iconBtn" type="button" title="画质">画质</button>
+    </div>
+  </header>
+
+  <div id="stageHud" class="hidden">
+    <div class="stageTop">
+      <span id="stageName">熔炼</span>
+      <span id="stageSteps"></span>
+    </div>
+    <div class="gauge"><i id="gaugeBar"></i><u id="gaugeZone" class="hidden"></u></div>
+    <p id="stageHint"></p>
+    <p id="stageMeta" class="stageMeta"></p>
+  </div>
+
+  <button id="actionBtn" class="hidden" type="button">按住</button>
+
+  <section id="menu" class="overlay">
+    <div class="menuCard">
+      <p class="menuKicker">ATELIER AURUM · REMAKE</p>
+      <h1>金匠小铺</h1>
+      <p class="menuSub">一间有温度的工作室，一件亲手做完的首饰。</p>
+      <div class="menuBtns">
+        <button id="btnContinue" class="primaryBtn" type="button">继续经营</button>
+        <button id="btnNew" class="ghostBtn" type="button">新开一局</button>
+      </div>
+      <p id="menuSaveInfo" class="menuNote"></p>
+      <p class="menuNote dim">沟通 → 设计报价 → 采购 → 工艺规划 → 八道工序 → 检验 → 交付 · 旧版存档只读迁移，不会被删除</p>
+    </div>
+  </section>
+
+  <!-- 早晨准备：金价 / 库存 / 采购 / 店铺升级 / 品牌 / 章节 -->
+  <section id="morningCard" class="sheet hidden">
+    <div class="sheetHead"><span id="morTitle">早晨准备</span><span id="morGold" class="diff"></span></div>
+    <p id="morChapter" class="story"></p>
+    <h3 class="secTitle">库存</h3>
+    <div id="morInv" class="ordGrid"></div>
+    <h3 class="secTitle">采购（按当日金价）</h3>
+    <div class="buyRow">
+      <button class="chipBtn" type="button" data-buy="gold24:5">买 24K 金 +5g</button>
+      <button class="chipBtn" type="button" data-buy="gold18:10">买 18K 金 +10g</button>
+      <button class="chipBtn" type="button" data-buy="silver:20">买银 +20g</button>
+      <button class="chipBtn" type="button" id="btnSellScrap">卖废料</button>
+    </div>
+    <div class="buyRow"><span class="rowLabel">宝石</span><span id="morGemChips" class="chipWrap"></span>
+      <button class="chipBtn gold" type="button" id="btnBuyGem">买 1 颗</button></div>
+    <h3 class="secTitle">店铺升级</h3>
+    <div id="morShop" class="shopList"></div>
+    <h3 class="secTitle">品牌风格</h3>
+    <div id="morBrand" class="chipWrap"></div>
+    <div class="sheetBtns">
+      <button class="ghostBtn btnUpgradeTool" type="button">升级工具</button>
+      <button class="ghostBtn" type="button" data-open-skills>工匠技能</button>
+      <button id="btnStartDay" class="primaryBtn" type="button">开始营业</button>
+    </div>
+  </section>
+
+  <!-- 顾客沟通：订单需求 + 对话选项 -->
+  <section id="talkCard" class="sheet hidden">
+    <div class="sheetHead"><span id="talkCustomer">顾客</span><span id="talkDiff" class="diff"></span></div>
+    <p class="kickerLine"><span id="talkType" class="tag"></span><span id="talkDeadline" class="tag dim"></span></p>
+    <p id="talkStory" class="story"></p>
+    <div class="ordGrid">
+      <div><em>想要</em><b id="talkCat">—</b></div>
+      <div><em>材质偏好</em><b id="talkMetal">—</b></div>
+      <div><em>宝石偏好</em><b id="talkGem">—</b></div>
+      <div><em>预算</em><b id="talkBudget" class="gold">—</b></div>
+      <div><em>品质要求</em><b id="talkQuality">—</b></div>
+      <div><em>期望值</em><b id="talkExpect">—</b></div>
+    </div>
+    <p id="talkPrefs" class="prefsLine"></p>
+    <h3 class="secTitle">怎么聊？（会影响预算与期望）</h3>
+    <div id="talkOptions" class="talkOptions"></div>
+    <p id="talkReply" class="replyLine hidden"></p>
+    <div class="sheetBtns">
+      <button id="btnDeclineTalk" class="ghostBtn" type="button">婉拒送客</button>
+      <button id="btnToDesign" class="primaryBtn" type="button">进入设计报价</button>
+    </div>
+  </section>
+
+  <!-- 设计报价：选项实时改变难度 / 成本 / 建议价 / 接单率 -->
+  <section id="designCard" class="sheet hidden">
+    <div class="sheetHead"><span id="desTitle">设计方案</span><span id="desBudget" class="diff"></span></div>
+    <div id="desGroups"></div>
+    <h3 class="secTitle">方案评估（随选择实时变化）</h3>
+    <div class="ordGrid" id="desEval"></div>
+    <p id="desStages" class="prefsLine"></p>
+    <h3 class="secTitle">报价</h3>
+    <div class="priceRow">
+      <button id="btnPriceMinus" class="stepBtn" type="button">−</button>
+      <input id="desPriceRange" type="range" min="100" max="10000" step="10" value="1000">
+      <button id="btnPricePlus" class="stepBtn" type="button">＋</button>
+      <b id="desPriceVal" class="priceVal">—</b>
+    </div>
+    <div class="acceptRow">
+      <span>接单率</span>
+      <div class="barTrack"><i id="desAcceptBar"></i></div>
+      <b id="desAcceptVal">—</b>
+      <button id="btnSuggested" class="chipBtn" type="button">按建议价</button>
+    </div>
+    <p id="desProfit" class="prefsLine"></p>
+    <div id="desReject" class="rejectBox hidden">
+      <p id="desRejectLine" class="story"></p>
+      <div class="sheetBtns">
+        <button id="btnSendAway" class="ghostBtn" type="button">送客离开</button>
+        <button id="btnRetain" class="primaryBtn" type="button">降价挽留</button>
+      </div>
+    </div>
+    <div class="sheetBtns" id="desMainBtns">
+      <button id="btnBackTalk" class="ghostBtn" type="button">回看需求</button>
+      <button id="btnConfirmQuote" class="primaryBtn" type="button">确认报价</button>
+    </div>
+  </section>
+
+  <!-- 工艺规划：路线改变品质上限 / 损耗 / 工时，库存检查 -->
+  <section id="planCard" class="sheet hidden">
+    <div class="sheetHead"><span id="planTitle">工艺规划</span><span id="planPrice" class="diff"></span></div>
+    <p class="story">选一条工艺路线：它会真实改变品质上限、损耗与难度。材料将在开工时从库存扣除。</p>
+    <div id="planRoutes" class="routeList"></div>
+    <div class="ordGrid" id="planEval"></div>
+    <p id="planInvCheck" class="prefsLine"></p>
+    <div class="buyRow">
+      <span class="rowLabel">补货</span>
+      <button class="chipBtn" type="button" data-buy="gold24:5">24K 金 +5g</button>
+      <button class="chipBtn" type="button" data-buy="gold18:10">18K 金 +10g</button>
+      <button class="chipBtn" type="button" data-buy="silver:20">银 +20g</button>
+      <button class="chipBtn gold" type="button" id="btnBuyGemPlan">宝石 +1</button>
+    </div>
+    <div class="sheetBtns">
+      <button id="btnBackDesign" class="ghostBtn" type="button">返回改设计</button>
+      <button id="btnStartCraft" class="primaryBtn" type="button">开工制作</button>
+    </div>
+  </section>
+
+  <!-- 成品检验：逐项对照订单要求 -->
+  <section id="inspectCard" class="sheet hidden">
+    <div class="sheetHead"><span id="insTitle">成品检验</span><span id="insQuality" class="diff big"></span></div>
+    <p id="insVerdict" class="story"></p>
+    <ul id="insItems" class="inspectList"></ul>
+    <p id="insSummary" class="prefsLine"></p>
+    <div class="sheetBtns">
+      <button id="btnDeliver" class="primaryBtn" type="button">交付结算</button>
+    </div>
+  </section>
+
+  <!-- 交付结算：讲清为什么多赚 / 少赚 -->
+  <section id="resultCard" class="sheet hidden">
+    <div class="sheetHead"><span id="resTitle">交付完成</span><span id="resTier" class="diff"></span></div>
+    <p id="resLine" class="story"></p>
+    <div class="ordGrid">
+      <div><em>成品品质</em><b id="resQuality">—</b></div>
+      <div><em>谈定报价</em><b id="resPrice">—</b></div>
+      <div><em>实际支付</em><b id="resGross" class="gold">—</b></div>
+      <div><em>材料成本</em><b id="resCost">—</b></div>
+      <div><em>净收入</em><b id="resNet" class="gold">—</b></div>
+      <div><em>声望</em><b id="resRep">—</b></div>
+    </div>
+    <h3 class="secTitle">为什么是这个数</h3>
+    <ul id="resWhy" class="whyList"></ul>
+    <p id="resSkills" class="unlock hidden"></p>
+    <div class="sheetBtns">
+      <button id="btnNext" class="primaryBtn" type="button">迎下一位顾客</button>
+    </div>
+  </section>
+
+  <!-- 晚间结算 -->
+  <section id="eveningCard" class="sheet hidden">
+    <div class="sheetHead"><span id="eveTitle">打烊结算</span><span id="eveGold" class="diff"></span></div>
+    <div class="ordGrid" id="eveStats"></div>
+    <p id="eveChapter" class="story"></p>
+    <h3 class="secTitle">店铺升级</h3>
+    <div id="eveShop" class="shopList"></div>
+    <h3 class="secTitle">品牌风格</h3>
+    <div id="eveBrand" class="chipWrap"></div>
+    <div class="sheetBtns">
+      <button class="ghostBtn btnUpgradeTool" type="button">升级工具</button>
+      <button class="ghostBtn" type="button" data-open-skills>工匠技能</button>
+      <button id="btnNextDay" class="primaryBtn" type="button">进入下一天</button>
+    </div>
+  </section>
+
+  <!-- 技能面板 -->
+  <section id="skillsCard" class="sheet modal hidden">
+    <div class="sheetHead"><span>工匠技能</span><span class="diff">靠实际制作提升</span></div>
+    <div id="skillsList" class="skillsList"></div>
+    <div class="sheetBtns">
+      <button id="btnCloseSkills" class="primaryBtn" type="button">关闭</button>
+    </div>
+  </section>
+
+  <!-- 事件弹窗 -->
+  <section id="eventCard" class="sheet modal hidden">
+    <div class="sheetHead"><span id="evTitle">事件</span><span class="diff">需要抉择</span></div>
+    <p id="evDesc" class="story"></p>
+    <div id="evChoices" class="talkOptions"></div>
+  </section>
+
+  <div id="toast" class="hidden"></div>
+  <div id="fatal" class="overlay hidden">
+    <div class="menuCard">
+      <h1 class="small">无法启动 3D</h1>
+      <p class="menuSub" id="fatalMsg">你的浏览器不支持 WebGL，或显卡驱动拒绝了渲染上下文。</p>
+      <p class="menuNote">可以换 Chrome / Edge 再试；也可以回到旧版 2D 继续游玩，存档不会受影响。</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
