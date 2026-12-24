@@ -2204,6 +2204,11 @@ export function createScene3D(THREE, container, craft, CFG) {
       shakeAmt = 0;
       _lookPos.copy(_lookTarget);
     }
+    if (md === 'shop' || md === 'order') {
+      // 店铺待机镜头加入极轻的呼吸式构图漂移，避免静态监控镜头感。
+      _lookPos.x += Math.sin(time * 0.22) * 0.055;
+      _lookPos.y += Math.sin(time * 0.31 + 0.7) * 0.025;
+    }
     camera.lookAt(_lookPos);
   }
 
@@ -2334,6 +2339,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   let ptr = { u: 0.5, v: 0.5, px: 0, py: 0, pz: 0 };
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
   let strikePower = 1, strikeDur = 0.17;
+  let pendingStrikePoint = null, pendingStrikeImpact = false, pendingStrikeCallback = null;
   let lastCustCid = null, custApproachT = 1, lastReactSeq = -1, custReactType = null, custReactT = 0;
   let inspectYaw = 0, inspectPitch = 0.35, inspectVelYaw = 0, inspectVelPitch = 0, inspectPauseT = 0;
   let prevReadyStage = '', prevReadyVal = false;
@@ -2357,18 +2363,15 @@ export function createScene3D(THREE, container, craft, CFG) {
       inspectVelPitch = Math.max(-1.8, Math.min(1.8, dy * 0.10));
       inspectPauseT = 1.8;
     },
-    strike(u, v, worldPt, power) {
+    strike(u, v, worldPt, power, onImpact) {
       strikePower = clamp(power == null ? 1 : power, 0.4, 1.15);
       strikeDur = strikePower >= 0.8 ? 0.22 : 0.16;
       strikeT = 1; bounceT = strikePower;
-      const heavy = strikePower >= 0.8;
-      shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
+      pendingStrikePoint = worldPt ? { px: worldPt.px, py: worldPt.py, pz: worldPt.pz } : null;
+      pendingStrikeImpact = true;
+      pendingStrikeCallback = typeof onImpact === 'function' ? onImpact : null;
       ptr.u = u; ptr.v = v;
-      if (worldPt) {
-        ptr.px = worldPt.px; ptr.py = worldPt.py; ptr.pz = worldPt.pz;
-        spawnSparks(worldPt.px, worldPt.py, worldPt.pz, heavy ? 30 : 10, 0.85 + strikePower * 0.6);
-        spawnWave(worldPt.px, worldPt.py, worldPt.pz, 1.1 + strikePower * 1.5, heavy ? 0xffd166 : 0xffe6a3);
-      }
+      if (worldPt) { ptr.px = worldPt.px; ptr.py = worldPt.py; ptr.pz = worldPt.pz; }
     },
     celebrate() {
       celebrateT = 1;
@@ -2522,6 +2525,10 @@ export function createScene3D(THREE, container, craft, CFG) {
         custGrp.position.set(cx, cy, cz);
         custGrp.rotation.y = isWalking ? -0.55 * (1 - moveE) : 0;
         custHeadGrp.rotation.set(headRotX, headRotY, 0);
+        // 轻微呼吸与眨眼，减少顾客站桩感；幅度克制，避免影响现有表情演出。
+        custTorso.scale.y = 1 + Math.sin(time * 2.05) * 0.006;
+        const blinkPulse = Math.pow(Math.max(0, Math.sin(time * 0.73 + 0.8)), 34);
+        eyeL.scale.y = eyeR.scale.y = 1 - blinkPulse * 0.92;
         browL.rotation.z = browTilt;
         browR.rotation.z = -browTilt;
         custArmPivotL.rotation.x = armRotLX;
@@ -3175,12 +3182,28 @@ export function createScene3D(THREE, container, craft, CFG) {
 
       hammer.visible = inHammer && hasPtr;
       if (inHammer) {
+        const strikeWasActive = strikeT > 0;
         if (strikeT > 0) strikeT = Math.max(0, strikeT - dt / strikeDur);
         // 锤面底边落在本地 y=0：抬起量随落锤归零，重击抬得更高、砸得更沉
         const lift = strikeT > 0 ? (0.48 + strikePower * 0.34) * Math.pow(strikeT, 1.65) : 0;
         hammer.position.set(toolPos.x, toolPos.y + lift + 0.012, toolPos.z);
         hammer.rotation.x = strikeT > 0 ? -0.22 * strikeT : 0;
         hammer.rotation.z = strikeT > 0 ? Math.sin(strikeT * Math.PI) * 0.055 : 0;
+        // 视觉/音效/震动统一在锤头抵达工件的接触帧触发，而不是举锤开始时提前爆发。
+        if (strikeWasActive && strikeT <= 0 && pendingStrikeImpact) {
+          const p = pendingStrikePoint;
+          const heavy = strikePower >= 0.8;
+          if (p) {
+            spawnSparks(p.px, p.py, p.pz, heavy ? 30 : 10, 0.85 + strikePower * 0.6);
+            spawnWave(p.px, p.py, p.pz, 1.1 + strikePower * 1.5, heavy ? 0xffd166 : 0xffe6a3);
+          }
+          shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
+          pendingStrikeImpact = false;
+          pendingStrikePoint = null;
+          const impactCallback = pendingStrikeCallback;
+          pendingStrikeCallback = null;
+          if (impactCallback) { try { impactCallback(); } catch (e) { console.warn('锻打接触反馈回调失败', e); } }
+        }
       }
 
       const bending = inBend && pointer && pointer.down && craftRef && !craftRef.bendDone;
