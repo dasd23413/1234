@@ -473,7 +473,7 @@ export function createScene3D(THREE, container, craft, CFG) {
       for (const sx of [-0.17, 0.17]) {
         const sg = new THREE.Group(); sg.position.x = sx;
         const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.102, 0.035, 24), mat);
-        bezel.position.z = -0.018; sg.add(bezel);
+        bezel.rotation.x = Math.PI / 2; bezel.position.z = -0.018; sg.add(bezel);
         const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 24, 18), mat);
         ball.scale.z = 0.94; ball.position.z = 0.012; sg.add(ball);
         const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10), mat);
