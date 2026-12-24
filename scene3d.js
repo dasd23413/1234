@@ -957,6 +957,8 @@ export function createScene3D(THREE, container, craft, CFG) {
   scene.add(quenchLight);
 
   const SN = 64; const steamPos = new Float32Array(SN * 3), steamLife = new Float32Array(SN);
+  const steamVel = new Float32Array(SN * 3);
+  let steamEmitAcc = 0;
   for (let i = 0; i < SN; i++) steamPos[i * 3 + 1] = -20;
   const steamGeo = new THREE.BufferGeometry(); const steamAttr = new THREE.BufferAttribute(steamPos, 3); steamAttr.setUsage(THREE.DynamicDrawUsage); steamGeo.setAttribute('position', steamAttr);
   const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.15, transparent: true, opacity: 0.78, depthWrite: false })); steam.frustumCulled = false; steam.visible = false; scene.add(steam);
@@ -2337,6 +2339,46 @@ export function createScene3D(THREE, container, craft, CFG) {
     return { u: Math.max(0, Math.min(1, u)), v: Math.max(0, Math.min(1, v)), px: hit.x, py: hit.y, pz: hit.z };
   }
 
+  function updateSteam(dt, active, ox, oy, oz, spreadX, spreadZ, rate, riseSpeed) {
+    if (!active) {
+      steamEmitAcc = 0;
+      for (let i = 0; i < SN; i++) {
+        if (steamLife[i] > 0) { steamLife[i] = 0; steamPos[i * 3 + 1] = -20; }
+      }
+      steamAttr.needsUpdate = true;
+      return;
+    }
+    // 按真实时间发射蒸汽，避免高帧率下蒸汽过密、低帧率下断续。
+    steamEmitAcc += dt * rate;
+    while (steamEmitAcc >= 1) {
+      steamEmitAcc -= 1;
+      let slot = -1;
+      for (let i = 0; i < SN; i++) { if (steamLife[i] <= 0) { slot = i; break; } }
+      if (slot < 0) break;
+      const i3 = slot * 3;
+      steamLife[slot] = 0.62 + Math.random() * 0.48;
+      steamPos[i3] = ox + (Math.random() - 0.5) * spreadX;
+      steamPos[i3 + 1] = oy;
+      steamPos[i3 + 2] = oz + (Math.random() - 0.5) * spreadZ;
+      steamVel[i3] = (Math.random() - 0.5) * 0.72;
+      steamVel[i3 + 1] = riseSpeed * (0.82 + Math.random() * 0.36);
+      steamVel[i3 + 2] = (Math.random() - 0.5) * 0.72;
+    }
+    for (let i = 0; i < SN; i++) {
+      if (steamLife[i] <= 0) continue;
+      steamLife[i] -= dt;
+      const i3 = i * 3;
+      const drag = Math.exp(-0.55 * dt);
+      steamVel[i3] *= drag;
+      steamVel[i3 + 2] *= drag;
+      steamVel[i3 + 1] += dt * 0.28;
+      steamPos[i3] += steamVel[i3] * dt;
+      steamPos[i3 + 1] += steamVel[i3 + 1] * dt;
+      steamPos[i3 + 2] += steamVel[i3 + 2] * dt;
+      if (steamLife[i] <= 0) steamPos[i3 + 1] = -20;
+    }
+    steamAttr.needsUpdate = true;
+  }
   let lastVer = -1, lastCraft = null, lastSyncStage = '', strikeT = 0, time = 0, prevMode = 'shop', prevStage = 'melt';
   let ptr = { u: 0.5, v: 0.5, px: 0, py: 0, pz: 0 };
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
@@ -2730,27 +2772,10 @@ export function createScene3D(THREE, container, craft, CFG) {
           waterMat.color.setHex(inWater && t < 0.82 ? 0x7dd3fc : 0x3b82a6);
 
           steam.visible = t >= 0.46;
-          if (steam.visible) {
-            for (let i = 0; i < SN; i++) {
-              if (steamLife[i] <= 0 && inWater && Math.random() < 0.58) {
-                steamLife[i] = 0.65 + Math.random() * 0.55;
-                steamPos[i * 3] = -5.6 + (Math.random() - 0.5) * 2.2;
-                steamPos[i * 3 + 1] = GROUND + 1.0;
-                steamPos[i * 3 + 2] = 2.8 + (Math.random() - 0.5) * 2.2;
-              }
-              if (steamLife[i] > 0) {
-                steamLife[i] -= dt;
-                steamPos[i * 3 + 1] += dt * (2.6 + Math.random() * 1.1);
-                steamPos[i * 3] += (Math.random() - 0.5) * dt * 1.4;
-                steamPos[i * 3 + 2] += (Math.random() - 0.5) * dt * 1.4;
-                if (steamLife[i] <= 0) steamPos[i * 3 + 1] = -20;
-              }
-            }
-            steamAttr.needsUpdate = true;
-          }
+          updateSteam(dt, inWater, -5.6, GROUND + 1.0, 2.8, 2.2, 2.2, 34, 2.35);
         } else {
           castAnimT = -1; quenchAnimT = -1; quenchWaveFired = 0;
-          stream.visible = false; steam.visible = false;
+          stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0);
           scrapPile.visible = true;
           moldPool.visible = false; moldPool.scale.set(1, 1, 1); moldMat.emissiveIntensity = 0;
           for (const sm of moldSegMeshes) sm.visible = false;
@@ -2807,34 +2832,19 @@ export function createScene3D(THREE, container, craft, CFG) {
           moldMat.emissiveIntensity = 0.55 * fillT * (1 - coolT);
 
           steam.visible = coolT > 0.05 && coolT < 0.95;
-          if (steam.visible) {
-            for (let i = 0; i < SN; i++) {
-              if (steamLife[i] <= 0 && coolT < 0.75 && Math.random() < 0.45) {
-                steamLife[i] = 0.5 + Math.random() * 0.45;
-                steamPos[i * 3] = 0.7 + (Math.random() - 0.5) * 1.4;
-                steamPos[i * 3 + 1] = GROUND + 0.55;
-                steamPos[i * 3 + 2] = 3.0 + (Math.random() - 0.5) * 0.8;
-              }
-              if (steamLife[i] > 0) {
-                steamLife[i] -= dt;
-                steamPos[i * 3 + 1] += dt * 2.4;
-                if (steamLife[i] <= 0) steamPos[i * 3 + 1] = -20;
-              }
-            }
-            steamAttr.needsUpdate = true;
-          }
+          updateSteam(dt, steam.visible && coolT < 0.75, 0.7, GROUND + 0.55, 3.0, 1.4, 0.8, 24, 2.0);
           quenchLight.position.set(0.7, GROUND + 1.4, 3.0);
           quenchLight.color.setHex(0xff9a2a);
           quenchLight.intensity = pourActive ? 26 : 10 * (1 - coolT);
         } else {
-          stream.visible = false; steam.visible = false;
+          stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0);
           rmPool.visible = false; moldMat.emissiveIntensity = 0;
           meltPool.scale.set(0.4 + 0.6 * Math.min(1, rp * 1.5), 1 + Math.sin(time * 12) * 0.06, 0.4 + 0.6 * Math.min(1, rp * 1.5));
           crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
         }
       } else {
         castAnimT = -1; quenchAnimT = -1; quenchWaveFired = 0;
-        stream.visible = false; steam.visible = false; heatRingMat.opacity = 0;
+        stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0); heatRingMat.opacity = 0;
         recDrossGrp.visible = false; rmPool.visible = false;
         crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
       }
