@@ -3180,6 +3180,13 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       if (anyP) pAttr.needsUpdate = true;
 
+      // 若玩家在锤击接触前切换工序/离开工作台，取消待触发事件，避免下一单播放过期音效或火花。
+      if (!inHammer && pendingStrikeImpact) {
+        pendingStrikeImpact = false;
+        pendingStrikePoint = null;
+        pendingStrikeCallback = null;
+        strikeT = 0;
+      }
       hammer.visible = inHammer && hasPtr;
       if (inHammer) {
         const strikeWasActive = strikeT > 0;
