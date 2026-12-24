@@ -2474,6 +2474,13 @@ export function createScene3D(THREE, container, craft, CFG) {
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
   let strikePower = 1, strikeDur = 0.17;
   let pendingStrikePoint = null, pendingStrikeImpact = false, pendingStrikeCallback = null;
+  let hammerContactT = 0;
+  const hammerContactMat = new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const hammerContactRing = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.23, 32), hammerContactMat);
+  hammerContactRing.rotation.x = -Math.PI / 2;
+  hammerContactRing.visible = false;
+  hammerContactRing.renderOrder = 8;
+  scene.add(hammerContactRing);
   let lastCustCid = null, custApproachT = 1, lastReactSeq = -1, custReactType = null, custReactT = 0;
   let inspectYaw = 0, inspectPitch = 0.35, inspectVelYaw = 0, inspectVelPitch = 0, inspectPauseT = 0;
   let prevReadyStage = '', prevReadyVal = false;
@@ -3056,11 +3063,15 @@ export function createScene3D(THREE, container, craft, CFG) {
       const squashXZ = bounceT > 0 ? (1 + 0.05 * Math.sin(Math.PI * bounceT)) : 1;
 
       if (showWork && craftRef) {
-        if (craftRef.version !== lastVer || craftRef !== lastCraft || prevStage !== stage || prevMode !== md || lastSyncStage !== stage) {
-          lastVer = craftRef.version; lastCraft = craftRef; lastSyncStage = stage;
-          syncWork(inEngrave || inPolish || inWeigh || resultLike ? 1 : bendP, craftRef);
-        } else if (inBend) {
-          syncWork(bendP, craftRef);
+        // 锤击数值在输入帧先结算；3D 网格延迟到锤头接触后同步，避免金属先凹下、锤子后落下。
+        const waitForHammerContact = inHammer && pendingStrikeImpact;
+        if (!waitForHammerContact) {
+          if (craftRef.version !== lastVer || craftRef !== lastCraft || prevStage !== stage || prevMode !== md || lastSyncStage !== stage) {
+            lastVer = craftRef.version; lastCraft = craftRef; lastSyncStage = stage;
+            syncWork(inEngrave || inPolish || inWeigh || resultLike ? 1 : bendP, craftRef);
+          } else if (inBend) {
+            syncWork(bendP, craftRef);
+          }
         }
         if (inEngrave || inPolish) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 8);
@@ -3364,6 +3375,13 @@ export function createScene3D(THREE, container, craft, CFG) {
           if (p) {
             spawnSparks(p.px, p.py, p.pz, heavy ? 30 : 10, 0.85 + strikePower * 0.6);
             spawnWave(p.px, p.py, p.pz, 1.1 + strikePower * 1.5, heavy ? 0xffd166 : 0xffe6a3);
+            // 接触瞬间给锤击点一个短促的金属压痕反光；工件真实形变在本帧后由 syncWork 写入网格。
+            hammerContactRing.position.set(p.px, p.py + 0.045, p.pz);
+            hammerContactRing.scale.setScalar(0.22);
+            hammerContactMat.color.setHex(heavy ? 0xffd166 : 0xffe3a0);
+            hammerContactMat.opacity = heavy ? 0.86 : 0.62;
+            hammerContactT = 1;
+            hammerContactRing.visible = true;
           }
           shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
           pendingStrikeImpact = false;
@@ -3371,6 +3389,18 @@ export function createScene3D(THREE, container, craft, CFG) {
           const impactCallback = pendingStrikeCallback;
           pendingStrikeCallback = null;
           if (impactCallback) { try { impactCallback(); } catch (e) { console.warn('锻打接触反馈回调失败', e); } }
+        }
+      }
+
+      if (hammerContactT > 0) {
+        hammerContactT = Math.max(0, hammerContactT - dt / 0.24);
+        const eased = 1 - Math.pow(1 - hammerContactT, 2);
+        hammerContactRing.scale.setScalar(0.22 + (1 - eased) * 1.12);
+        hammerContactMat.opacity = (hammerContactT > 0 ? 0.86 : 0) * Math.pow(hammerContactT, 1.35);
+        if (hammerContactT <= 0 || !inHammer) {
+          hammerContactT = 0;
+          hammerContactRing.visible = false;
+          hammerContactMat.opacity = 0;
         }
       }
 
