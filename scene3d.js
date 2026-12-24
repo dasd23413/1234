@@ -2338,7 +2338,7 @@ export function createScene3D(THREE, container, craft, CFG) {
         _camDesired.set(0.55, df * 0.58, df * 0.74);
         _lookDesired.set(0.02, portrait ? 1.5 : 1.32, 0.10);
       } else {
-        const de = Math.max(portrait ? 4.25 : 3.85, Math.min(d * 0.42, portrait ? 5.6 : 5.4));
+        const de = Math.max(portrait ? 3.35 : 2.85, Math.min(d * 0.34, portrait ? 4.4 : 4.0));
         _camDesired.set(0.40, de * 0.58, de * 0.74);
         _lookDesired.set(0.02, portrait ? 0.50 : 0.45, 0.06);
       }
