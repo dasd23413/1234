@@ -24,7 +24,7 @@ export function createScene3D(THREE, container, craft, CFG) {
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true
   });
-  renderer.setPixelRatio(isSoftwareGl ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(isSoftwareGl ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -34,7 +34,7 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xeae4da);
-  scene.fog = new THREE.Fog(0xeae4da, 38, 92);
+  scene.fog = new THREE.Fog(0xeae4da, 62, 148);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
 
   // ---- 明亮精品店工作室环境贴图（确保亮色背景下 24K 金高光锐利饱满、反光层次自然） ----
@@ -76,19 +76,19 @@ export function createScene3D(THREE, container, craft, CFG) {
   pmrem0.dispose();
 
   // 日光感三点布光 + 柔和轮廓光
-  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc8bba8, 0.96));
-  const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.82);
+  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xc8bba8, 1.08));
+  const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.05);
   keyLight.position.set(8, 16, 10);
   scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0xdfeeff, 0.72);
+  const fillLight = new THREE.DirectionalLight(0xdfeeff, 0.86);
   fillLight.position.set(-10, 9, -4);
   scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.62);
+  const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.78);
   rimLight.position.set(0, 8, -12);
   scene.add(rimLight);
 
   // ---- 程序化纹理（拉丝法线 / 地板砖 / 暖橡木 / 大理石台面 / 墙面护墙板） ----
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   function makeBrushedNormalTex() {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const cx = cv.getContext('2d');
