@@ -2460,6 +2460,8 @@ export function createScene3D(THREE, container, craft, CFG) {
       const extra = extraArg || {};
       const shopLike = md === 'shop' || md === 'order';
 
+      const resultLike = md === 'result' || md === 'done';
+      const inRec = md === 'recovery';
       // 空气微尘沿窗边缓慢漂浮；工序中降低存在感，避免干扰精细操作
       ambientMotes.visible = !inRec;
       const moteVisibility = shopLike ? 1 : 0.58;
@@ -2480,8 +2482,6 @@ export function createScene3D(THREE, container, craft, CFG) {
         ambientMotes.setMatrixAt(i, moteDummy.matrix);
       }
       ambientMotes.instanceMatrix.needsUpdate = true;
-      const resultLike = md === 'result' || md === 'done';
-      const inRec = md === 'recovery';
       const rec = extra.rec || null;
       const hasPtr = pointer && pointer.u != null && (md === 'work' || inRec);
       api.resizeIfNeeded();
