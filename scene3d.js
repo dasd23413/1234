@@ -1766,6 +1766,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   giftBox.position.set(-4.2, GROUND, 2.2);
   giftBox.visible = false;
   scene.add(giftBox);
+  let giftRevealT = 0, giftRevealActive = false;
   const standLight = new THREE.PointLight(0xfff2db, 0, 15, 2); standLight.position.set(-3.5, 5.2, 3.5); scene.add(standLight);
 
   const weldLight = new THREE.PointLight(0xffe7a8, 0, 16, 2); weldLight.position.set(0, 1.8, 0); scene.add(weldLight);
@@ -2908,7 +2909,27 @@ export function createScene3D(THREE, container, craft, CFG) {
       fixtureGrp.visible = false;
       bendGuide.visible = inBend && !isFlatPiece && craftRef && !craftRef.bendDone;
       giftBox.visible = resultLike;
-      standLight.intensity = resultLike ? 38 : 0;
+      if (resultLike) {
+        if (!giftRevealActive) {
+          giftRevealActive = true;
+          giftRevealT = 0;
+          giftBox.scale.setScalar(0.82);
+          giftBox.rotation.y = -0.08;
+        }
+        giftRevealT = Math.min(1, giftRevealT + dt / 0.62);
+        const revealE = 1 - Math.pow(1 - giftRevealT, 3);
+        giftBox.scale.setScalar(0.82 + 0.18 * revealE);
+        giftBox.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.12;
+        giftBox.rotation.y = -0.08 * (1 - revealE);
+        standLight.intensity = 25 + 13 * revealE;
+      } else {
+        giftRevealActive = false;
+        giftRevealT = 0;
+        giftBox.scale.setScalar(1);
+        giftBox.position.y = GROUND;
+        giftBox.rotation.y = 0;
+        standLight.intensity = 0;
+      }
 
       if (bounceT > 0) bounceT = Math.max(0, bounceT - dt * 7.5);
       const squashY = bounceT > 0 ? (1 - 0.14 * Math.sin(Math.PI * bounceT)) : 1;
@@ -2952,7 +2973,8 @@ export function createScene3D(THREE, container, craft, CFG) {
           workGroup.position.z += (2.2 - workGroup.position.z) * Math.min(1, dt * 5);
           workGroup.position.y += (GROUND + (isFlatPiece ? 1.15 : 0.85) - workGroup.position.y) * Math.min(1, dt * 5);
           workGroup.rotation.x += ((isFlatPiece ? 0.55 + inspectPitch * 0.5 : inspectPitch) - workGroup.rotation.x) * Math.min(1, dt * 6);
-          workGroup.scale.set(1, 1, 1);
+          const revealScale = giftRevealActive ? 0.94 + 0.06 * (1 - Math.pow(1 - giftRevealT, 3)) : 1;
+          workGroup.scale.setScalar(revealScale);
         } else if (inWeigh) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 6);
           workGroup.position.z += (0 - workGroup.position.z) * Math.min(1, dt * 6);
