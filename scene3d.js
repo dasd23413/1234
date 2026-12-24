@@ -306,6 +306,32 @@ export function createScene3D(THREE, container, craft, CFG) {
 
   scene.add(shopRoom);
 
+  // 精品工坊空气微尘：低密度金色浮尘，增强窗边体积感；实例化以控制绘制开销
+  const moteCount = 28;
+  const moteGeo = new THREE.SphereGeometry(0.022, 6, 5);
+  const moteMat = new THREE.MeshBasicMaterial({
+    color: 0xffe3a3, transparent: true, opacity: 0.34, depthWrite: false
+  });
+  const ambientMotes = new THREE.InstancedMesh(moteGeo, moteMat, moteCount);
+  ambientMotes.frustumCulled = false;
+  const moteDummy = new THREE.Object3D();
+  const moteSeeds = Array.from({ length: moteCount }, (_, i) => ({
+    x: -13.5 + ((i * 37) % 270) / 10,
+    y: 0.65 + ((i * 19) % 69) / 10,
+    z: -9.4 + ((i * 23) % 78) / 10,
+    phase: i * 2.399,
+    drift: 0.12 + (i % 5) * 0.035,
+    size: 0.55 + (i % 4) * 0.18
+  }));
+  for (let i = 0; i < moteCount; i++) {
+    moteDummy.position.set(moteSeeds[i].x, moteSeeds[i].y, moteSeeds[i].z);
+    moteDummy.scale.setScalar(0.001);
+    moteDummy.updateMatrix();
+    ambientMotes.setMatrixAt(i, moteDummy.matrix);
+  }
+  ambientMotes.instanceMatrix.needsUpdate = true;
+  scene.add(ambientMotes);
+
   // ---- 前景：高质感浅木工作台 + 手机维修店同款“防静电分区维修垫” ----
   const benchGroup = new THREE.Group();
   const benchTop = new THREE.Mesh(new THREE.BoxGeometry(28, 1.8, 11.5), woodOakMat);
@@ -420,20 +446,37 @@ export function createScene3D(THREE, container, craft, CFG) {
       return s;
     };
     if (catId === 'bangle') {
-      // 古法素圈实心手镯：厚实圆管，光面/磨砂金质感
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.072, 20, 72), mat));
+      // 古法实心手镯：圆润主体之外增加双道细边棱与低起伏珠点，避免单根圆管的玩具感。
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.072, 24, 96), mat));
+      for (const z of [-0.052, 0.052]) {
+        const rail = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.010, 8, 96), mat);
+        rail.position.z = z; g.add(rail);
+      }
+      for (let k = 0; k < 32; k++) {
+        const a = k / 32 * Math.PI * 2;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), mat);
+        bead.position.set(Math.cos(a) * 0.43, Math.sin(a) * 0.43, 0.069);
+        g.add(bead);
+      }
     } else if (catId === 'ring') {
       // 古法素圈宽边戒指：圆角矩形截面实心戒圈
       const prof = [[0.150, -0.075], [0.214, -0.078], [0.232, -0.060], [0.232, 0.060], [0.214, 0.078], [0.150, 0.075], [0.144, 0.050], [0.144, -0.050], [0.150, -0.075]].map(([x, y]) => new THREE.Vector2(x, y));
-      const band = new THREE.Mesh(new THREE.LatheGeometry(prof, 56), mat);
+      const band = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), mat);
       band.rotation.x = Math.PI / 2; g.add(band);
+      // 戒圈正面增加窄幅双肩金棱，边缘高光能读出真实厚度与倒角。
+      for (const z of [-0.052, 0.052]) {
+        const shoulder = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.008, 8, 64), mat);
+        shoulder.position.z = z; g.add(shoulder);
+      }
     } else if (catId === 'stud') {
       // 金豆豆耳钉：一对光面金球 + 细耳针 + 蝴蝶耳堵
       for (const sx of [-0.17, 0.17]) {
         const sg = new THREE.Group(); sg.position.x = sx;
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 20, 16), mat);
-        ball.scale.z = 0.94; sg.add(ball);
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 8), mat);
+        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.102, 0.035, 24), mat);
+        bezel.rotation.x = Math.PI / 2; bezel.position.z = -0.018; sg.add(bezel);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 24, 18), mat);
+        ball.scale.z = 0.94; ball.position.z = 0.012; sg.add(ball);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10), mat);
         pin.rotation.x = Math.PI / 2; pin.position.z = -0.10; sg.add(pin);
         const clutch = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.050, 0.03, 12), mat);
         clutch.rotation.x = Math.PI / 2; clutch.position.z = -0.185; sg.add(clutch);
@@ -443,9 +486,12 @@ export function createScene3D(THREE, container, craft, CFG) {
       // 古法素圈耳环：一对圆环 + 下缘金珠点缀
       for (const ex of [-0.19, 0.19]) {
         const eg = new THREE.Group(); eg.position.x = ex;
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 14, 44), mat);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 16, 64), mat);
         eg.add(hoop);
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), mat);
+        // 耳环开合铰链与底部金珠形成清晰结构，不再像单一圆圈。
+        const hingeCap = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), mat);
+        hingeCap.position.set(0, 0.178, 0.018); eg.add(hingeCap);
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), mat);
         bead.scale.z = 0.85; bead.position.set(0, -0.18, 0.025); eg.add(bead);
         for (const da of [-0.38, 0.38]) {
           const dot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat);
@@ -468,8 +514,17 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       const cbead = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), mat);
       cbead.position.set(0, 0.235, 0.052); g.add(cbead);
-      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 8, 18), mat);
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 10, 24), mat);
       bail.position.set(0, 0.325, 0); g.add(bail);
+      // 牌面中心增加浅浮雕圆章与对称卷草，给正面留出清晰的层级焦点。
+      const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.112, 0.018, 32), mat);
+      medallion.rotation.x = Math.PI / 2; medallion.position.set(0, 0.015, 0.061); g.add(medallion);
+      const medallionRim = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.008, 8, 32), mat);
+      medallionRim.position.set(0, 0.015, 0.075); g.add(medallionRim);
+      for (const sx of [-1, 1]) {
+        const curl = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.008, 6, 20, Math.PI * 1.35), mat);
+        curl.position.set(sx * 0.105, -0.105, 0.066); curl.rotation.z = sx < 0 ? 0.35 : Math.PI - 0.35; g.add(curl);
+      }
     } else if (catId === 'necklace') {
       // 扁椭圆细链：连续芯链 + 56 个交错链节 + 龙虾扣 + 水滴形莲纹吊坠
       const rx = 0.345, ry = 0.315, cy = 0.055;
@@ -729,11 +784,29 @@ export function createScene3D(THREE, container, craft, CFG) {
   const armJointGeo = new THREE.SphereGeometry(0.18, 14, 12);
   const armSleeveGeo = new THREE.CapsuleGeometry(0.155, 0.52, 6, 12);
   const handGeo = new THREE.SphereGeometry(0.14, 12, 10);
+  const fingerGeo = new THREE.CapsuleGeometry(0.035, 0.105, 3, 7);
+  const makeCustomerHand = () => {
+    const hand = new THREE.Group();
+    const palm = new THREE.Mesh(handGeo, custSkinMat);
+    palm.scale.set(0.88, 0.78, 0.72);
+    hand.add(palm);
+    for (let i = 0; i < 4; i++) {
+      const finger = new THREE.Mesh(fingerGeo, custSkinMat);
+      finger.position.set(-0.092 + i * 0.061, -0.105, 0.012);
+      finger.rotation.z = (i - 1.5) * 0.075;
+      hand.add(finger);
+    }
+    const thumb = new THREE.Mesh(fingerGeo, custSkinMat);
+    thumb.position.set(-0.145, -0.015, 0.018);
+    thumb.rotation.z = -0.85;
+    hand.add(thumb);
+    return hand;
+  };
   const custArmPivotL = new THREE.Group();
   custArmPivotL.position.set(-0.80, 2.46, 0.02);
   custArmPivotL.add(new THREE.Mesh(armJointGeo, custCoatMat));
   const armL = new THREE.Mesh(armSleeveGeo, custCoatMat); armL.position.set(0, -0.34, 0); custArmPivotL.add(armL);
-  const handL = new THREE.Mesh(handGeo, custSkinMat); handL.position.set(0, -0.72, 0); custArmPivotL.add(handL);
+  const handL = makeCustomerHand(); handL.position.set(0, -0.72, 0); custArmPivotL.add(handL);
   custArmPivotL.rotation.z = -0.10;
   custGrp.add(custArmPivotL);
 
@@ -741,7 +814,7 @@ export function createScene3D(THREE, container, craft, CFG) {
   custArmPivotR.position.set(0.80, 2.46, 0.02);
   custArmPivotR.add(new THREE.Mesh(armJointGeo, custCoatMat));
   const armR = new THREE.Mesh(armSleeveGeo, custCoatMat); armR.position.set(0, -0.34, 0); custArmPivotR.add(armR);
-  const handR = new THREE.Mesh(handGeo, custSkinMat); handR.position.set(0, -0.72, 0); custArmPivotR.add(handR);
+  const handR = makeCustomerHand(); handR.position.set(0, -0.72, 0); custArmPivotR.add(handR);
   custArmPivotR.rotation.z = 0.10;
   custGrp.add(custArmPivotR);
 
@@ -957,6 +1030,8 @@ export function createScene3D(THREE, container, craft, CFG) {
   scene.add(quenchLight);
 
   const SN = 64; const steamPos = new Float32Array(SN * 3), steamLife = new Float32Array(SN);
+  const steamVel = new Float32Array(SN * 3);
+  let steamEmitAcc = 0;
   for (let i = 0; i < SN; i++) steamPos[i * 3 + 1] = -20;
   const steamGeo = new THREE.BufferGeometry(); const steamAttr = new THREE.BufferAttribute(steamPos, 3); steamAttr.setUsage(THREE.DynamicDrawUsage); steamGeo.setAttribute('position', steamAttr);
   const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.15, transparent: true, opacity: 0.78, depthWrite: false })); steam.frustumCulled = false; steam.visible = false; scene.add(steam);
@@ -1078,6 +1153,8 @@ export function createScene3D(THREE, container, craft, CFG) {
   const dustPos = new Float32Array(DP * 3), dustVel = new Float32Array(DP * 3), dustLife = new Float32Array(DP);
   for (let i = 0; i < DP; i++) { dustPos[i * 3 + 1] = -20; dustMesh.setMatrixAt(i, zeroM); }
   let dustCursor = 0, dustAcc = 0;
+  // 工具火花按真实时间发射，避免不同帧率下特效密度变化。
+  let bendSparkAcc = 0, polishSparkAcc = 0, polishWaveAcc = 0, engraveSparkAcc = 0;
 
   const SP = 72;
   const sparkMesh = new THREE.InstancedMesh(
@@ -1670,6 +1747,13 @@ export function createScene3D(THREE, container, craft, CFG) {
       const ev = egMap ? egMap[k] : 0;
       const em = egMask ? egMask[k] : 0;
       const df = egDef ? egDef[k] : 0;
+      // 取雕刻深度的局部梯度，给沟槽肩部增加窄而克制的金色切削高光。
+      const ei = Math.floor(k / NZ), ej = k % NZ;
+      const eL = egMap ? egMap[Math.max(0, ei - 1) * NZ + ej] : 0;
+      const eR = egMap ? egMap[Math.min(NX - 1, ei + 1) * NZ + ej] : 0;
+      const eD = egMap ? egMap[ei * NZ + Math.max(0, ej - 1)] : 0;
+      const eU = egMap ? egMap[ei * NZ + Math.min(NZ - 1, ej + 1)] : 0;
+      const egRim = Math.min(1, Math.hypot(eR - eL, eU - eD) * 3.2);
       if (cr.stage === 'melt') {
         tempColor(temp[k], _c);
       } else if (showHeatCue) {
@@ -1711,6 +1795,13 @@ export function createScene3D(THREE, container, craft, CFG) {
         const sh = 1 - ev * 0.48;
         _c[0] *= sh; _c[1] *= sh; _c[2] *= sh * 0.90;
       }
+      if (cr.stage === 'engrave' && ev > 0.035) {
+        // 沟槽边缘反射暖金切削光，沟底保持深色；不改实际雕刻深度和评分数据。
+        const rim = egRim * Math.min(1, ev * 2.4);
+        _c[0] += (1.0 - _c[0]) * rim * 0.30;
+        _c[1] += (0.72 - _c[1]) * rim * 0.24;
+        _c[2] += (0.30 - _c[2]) * rim * 0.18;
+      }
       // 偏离纹样的乱刀划痕：始终保留为暗红褐瑕疵，抛亮后也看得见
       if (df > 0.025) {
         const f = Math.min(1, df * 1.5);
@@ -1720,7 +1811,9 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       colArr[k * 3] = _c[0]; colArr[k * 3 + 1] = _c[1]; colArr[k * 3 + 2] = _c[2];
       colArr[(N + k) * 3] = _c[0] * 0.74; colArr[(N + k) * 3 + 1] = _c[1] * 0.74; colArr[(N + k) * 3 + 2] = _c[2] * 0.74;
-      const rv = Math.round(Math.max(0, Math.min(1, (burned && burned[k]) ? Math.max(0.84, rough[k]) : rough[k])) * 255);
+      // 切削沟底保留轻微哑光，与抛光平面形成材质反差，细节随雕刻深度自然增强。
+      const grooveRough = cr.stage === 'engrave' ? Math.max(rough[k], Math.min(0.72, 0.34 + ev * 0.30)) : rough[k];
+      const rv = Math.round(Math.max(0, Math.min(1, (burned && burned[k]) ? Math.max(0.84, grooveRough) : grooveRough)) * 255);
       roughData[k * 4] = rv; roughData[k * 4 + 1] = rv; roughData[k * 4 + 2] = rv; roughData[k * 4 + 3] = 255;
     }
     posAttr.needsUpdate = true; norAttr.needsUpdate = true; colAttr.needsUpdate = true;
@@ -1762,10 +1855,16 @@ export function createScene3D(THREE, container, craft, CFG) {
   giftBox.position.set(-4.2, GROUND, 2.2);
   giftBox.visible = false;
   scene.add(giftBox);
+  let giftRevealT = 0, giftRevealActive = false;
   const standLight = new THREE.PointLight(0xfff2db, 0, 15, 2); standLight.position.set(-3.5, 5.2, 3.5); scene.add(standLight);
 
   const weldLight = new THREE.PointLight(0xffe7a8, 0, 16, 2); weldLight.position.set(0, 1.8, 0); scene.add(weldLight);
   const polishLight = new THREE.PointLight(0xfff6e5, 0, 10, 2); scene.add(polishLight);
+  // 抛光专用移动软箱反射光：在金面上扫出连续高光，帮助玩家读出抛光前后的粗糙度差异。
+  const polishSweepLight = new THREE.DirectionalLight(0xffedcf, 0);
+  polishSweepLight.position.set(0, 7.5, 5.5);
+  polishSweepLight.target.position.set(0, GROUND + 0.25, 0);
+  scene.add(polishSweepLight, polishSweepLight.target);
 
   // ---- 电子秤 ----
   const scaleGrp = new THREE.Group();
@@ -2190,6 +2289,30 @@ export function createScene3D(THREE, container, craft, CFG) {
       _lookDesired.set(-0.3, 0.55, 0.4);
     }
 
+    // 工序电影化镜头：轻微的轨道呼吸与构图偏移，保持指针命中区域稳定，不改变玩法相机逻辑。
+    if (md === 'work') {
+      if (stage === 'melt') {
+        _camDesired.x += Math.sin(time * 0.34) * 0.075;
+        _camDesired.y += Math.sin(time * 0.27 + 0.6) * 0.035;
+        _lookDesired.x += Math.sin(time * 0.34 + 0.4) * 0.035;
+      } else if (stage === 'hammer' || stage === 'bend') {
+        const cadence = stage === 'hammer' ? 0.42 : 0.30;
+        _camDesired.x += Math.sin(time * cadence) * 0.055;
+        _camDesired.z += Math.cos(time * cadence * 0.72) * 0.035;
+        _lookDesired.x += Math.sin(time * cadence + 0.5) * 0.025;
+      } else if (stage === 'engrave' || stage === 'polish') {
+        _camDesired.x += Math.sin(time * 0.24) * 0.035;
+        _camDesired.y += Math.sin(time * 0.31 + 0.8) * 0.025;
+        _lookDesired.x += Math.sin(time * 0.24 + 0.6) * 0.018;
+      }
+    } else if (md === 'result' || md === 'done') {
+      // 成品展示采用缓慢的侧向环绕感，配合既有金属环境反射，不旋转工件本身。
+      const revealPhase = time * 0.16;
+      _camDesired.x += Math.sin(revealPhase) * (portrait ? 0.18 : 0.26);
+      _camDesired.z += (Math.cos(revealPhase) - 1) * (portrait ? 0.10 : 0.14);
+      _lookDesired.x += Math.sin(revealPhase + 0.35) * 0.045;
+    }
+
     const k = 1 - Math.exp(-5.8 * dt);
     camera.position.lerp(_camDesired, k);
     _lookTarget.lerp(_lookDesired, k);
@@ -2203,6 +2326,11 @@ export function createScene3D(THREE, container, craft, CFG) {
     } else {
       shakeAmt = 0;
       _lookPos.copy(_lookTarget);
+    }
+    if (md === 'shop' || md === 'order') {
+      // 店铺待机镜头加入极轻的呼吸式构图漂移，避免静态监控镜头感。
+      _lookPos.x += Math.sin(time * 0.22) * 0.055;
+      _lookPos.y += Math.sin(time * 0.31 + 0.7) * 0.025;
     }
     camera.lookAt(_lookPos);
   }
@@ -2330,10 +2458,64 @@ export function createScene3D(THREE, container, craft, CFG) {
     return { u: Math.max(0, Math.min(1, u)), v: Math.max(0, Math.min(1, v)), px: hit.x, py: hit.y, pz: hit.z };
   }
 
+  function updateSteam(dt, active, ox, oy, oz, spreadX, spreadZ, rate, riseSpeed) {
+    if (!active) {
+      steamEmitAcc = 0;
+      for (let i = 0; i < SN; i++) {
+        if (steamLife[i] > 0) { steamLife[i] = 0; steamPos[i * 3 + 1] = -20; }
+      }
+      steamAttr.needsUpdate = true;
+      return;
+    }
+    // 按真实时间发射蒸汽，避免高帧率下蒸汽过密、低帧率下断续。
+    steamEmitAcc += dt * rate;
+    while (steamEmitAcc >= 1) {
+      steamEmitAcc -= 1;
+      let slot = -1;
+      for (let i = 0; i < SN; i++) { if (steamLife[i] <= 0) { slot = i; break; } }
+      if (slot < 0) break;
+      const i3 = slot * 3;
+      steamLife[slot] = 0.62 + Math.random() * 0.48;
+      steamPos[i3] = ox + (Math.random() - 0.5) * spreadX;
+      steamPos[i3 + 1] = oy;
+      steamPos[i3 + 2] = oz + (Math.random() - 0.5) * spreadZ;
+      steamVel[i3] = (Math.random() - 0.5) * 0.72;
+      steamVel[i3 + 1] = riseSpeed * (0.82 + Math.random() * 0.36);
+      steamVel[i3 + 2] = (Math.random() - 0.5) * 0.72;
+    }
+    for (let i = 0; i < SN; i++) {
+      if (steamLife[i] <= 0) continue;
+      steamLife[i] -= dt;
+      const i3 = i * 3;
+      const drag = Math.exp(-0.55 * dt);
+      steamVel[i3] *= drag;
+      steamVel[i3 + 2] *= drag;
+      steamVel[i3 + 1] += dt * 0.28;
+      steamPos[i3] += steamVel[i3] * dt;
+      steamPos[i3 + 1] += steamVel[i3 + 1] * dt;
+      steamPos[i3 + 2] += steamVel[i3 + 2] * dt;
+      if (steamLife[i] <= 0) steamPos[i3 + 1] = -20;
+    }
+    steamAttr.needsUpdate = true;
+  }
   let lastVer = -1, lastCraft = null, lastSyncStage = '', strikeT = 0, time = 0, prevMode = 'shop', prevStage = 'melt';
   let ptr = { u: 0.5, v: 0.5, px: 0, py: 0, pz: 0 };
   let castAnimT = -1, quenchAnimT = -1, quenchWaveFired = 0, weldFlash = 0;
   let strikePower = 1, strikeDur = 0.17;
+  let pendingStrikePoint = null, pendingStrikeImpact = false, pendingStrikeCallback = null;
+  let hammerContactT = 0, hammerRippleT = 0;
+  const hammerContactMat = new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const hammerContactRing = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.23, 32), hammerContactMat);
+  hammerContactRing.rotation.x = -Math.PI / 2;
+  hammerContactRing.visible = false;
+  hammerContactRing.renderOrder = 8;
+  scene.add(hammerContactRing);
+  const hammerRippleMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const hammerRippleRing = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.235, 40), hammerRippleMat);
+  hammerRippleRing.rotation.x = -Math.PI / 2;
+  hammerRippleRing.visible = false;
+  hammerRippleRing.renderOrder = 9;
+  scene.add(hammerRippleRing);
   let lastCustCid = null, custApproachT = 1, lastReactSeq = -1, custReactType = null, custReactT = 0;
   let inspectYaw = 0, inspectPitch = 0.35, inspectVelYaw = 0, inspectVelPitch = 0, inspectPauseT = 0;
   let prevReadyStage = '', prevReadyVal = false;
@@ -2357,18 +2539,15 @@ export function createScene3D(THREE, container, craft, CFG) {
       inspectVelPitch = Math.max(-1.8, Math.min(1.8, dy * 0.10));
       inspectPauseT = 1.8;
     },
-    strike(u, v, worldPt, power) {
+    strike(u, v, worldPt, power, onImpact) {
       strikePower = clamp(power == null ? 1 : power, 0.4, 1.15);
       strikeDur = strikePower >= 0.8 ? 0.22 : 0.16;
       strikeT = 1; bounceT = strikePower;
-      const heavy = strikePower >= 0.8;
-      shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
+      pendingStrikePoint = worldPt ? { px: worldPt.px, py: worldPt.py, pz: worldPt.pz } : null;
+      pendingStrikeImpact = true;
+      pendingStrikeCallback = typeof onImpact === 'function' ? onImpact : null;
       ptr.u = u; ptr.v = v;
-      if (worldPt) {
-        ptr.px = worldPt.px; ptr.py = worldPt.py; ptr.pz = worldPt.pz;
-        spawnSparks(worldPt.px, worldPt.py, worldPt.pz, heavy ? 30 : 10, 0.85 + strikePower * 0.6);
-        spawnWave(worldPt.px, worldPt.py, worldPt.pz, 1.1 + strikePower * 1.5, heavy ? 0xffd166 : 0xffe6a3);
-      }
+      if (worldPt) { ptr.px = worldPt.px; ptr.py = worldPt.py; ptr.pz = worldPt.pz; }
     },
     celebrate() {
       celebrateT = 1;
@@ -2385,8 +2564,29 @@ export function createScene3D(THREE, container, craft, CFG) {
       const md = modeArg || 'work';
       const extra = extraArg || {};
       const shopLike = md === 'shop' || md === 'order';
+
       const resultLike = md === 'result' || md === 'done';
       const inRec = md === 'recovery';
+      // 空气微尘沿窗边缓慢漂浮；工序中降低存在感，避免干扰精细操作
+      ambientMotes.visible = !inRec;
+      const moteVisibility = shopLike ? 1 : 0.58;
+      moteMat.opacity = (shopLike ? 0.34 : 0.20);
+      for (let i = 0; i < moteCount; i++) {
+        const m = moteSeeds[i];
+        const driftT = time * m.drift + m.phase;
+        moteDummy.position.set(
+          m.x + Math.sin(driftT * 0.72) * 0.34,
+          0.65 + ((m.y - 0.65 + time * (0.10 + (i % 3) * 0.025)) % 6.9),
+          m.z + Math.cos(driftT * 0.54) * 0.24
+        );
+        const pulse = 0.72 + Math.sin(time * 1.7 + m.phase) * 0.28;
+        const s = 0.022 * m.size * pulse * moteVisibility;
+        moteDummy.scale.setScalar(s);
+        moteDummy.rotation.set(driftT * 0.2, driftT * 0.13, 0);
+        moteDummy.updateMatrix();
+        ambientMotes.setMatrixAt(i, moteDummy.matrix);
+      }
+      ambientMotes.instanceMatrix.needsUpdate = true;
       const rec = extra.rec || null;
       const hasPtr = pointer && pointer.u != null && (md === 'work' || inRec);
       api.resizeIfNeeded();
@@ -2522,10 +2722,24 @@ export function createScene3D(THREE, container, craft, CFG) {
         custGrp.position.set(cx, cy, cz);
         custGrp.rotation.y = isWalking ? -0.55 * (1 - moveE) : 0;
         custHeadGrp.rotation.set(headRotX, headRotY, 0);
+        // 轻微呼吸与眨眼，减少顾客站桩感；幅度克制，避免影响现有表情演出。
+        custTorso.scale.y = 1 + Math.sin(time * 2.05) * 0.006;
+        const blinkPulse = Math.pow(Math.max(0, Math.sin(time * 0.73 + 0.8)), 34);
+        eyeL.scale.y = eyeR.scale.y = 1 - blinkPulse * 0.92;
         browL.rotation.z = browTilt;
         browR.rotation.z = -browTilt;
+        const smileK = custReactT > 0 && custReactType === 'happy' ? 1 : (showDeliveryCust ? 0.82 : 0.58);
+        mouthMesh.scale.set(1, smileK, 1);
+        mouthMesh.rotation.z = Math.PI + (custReactT > 0 && custReactType === 'annoyed' ? 0.28 : 0);
         custArmPivotL.rotation.x = armRotLX;
         custArmPivotR.rotation.x = armRotRX;
+        // 手腕与手指跟随情绪动作：展示时掌心微开，开心时轻轻挥手，避免手臂像硬杆。
+        const gesturePulse = custReactT > 0 && custReactType === 'happy'
+          ? Math.sin((1 - custReactT / 0.95) * Math.PI * 5) : 0;
+        handL.rotation.set(-0.12 + gesturePulse * 0.18, 0.08, -0.08 + gesturePulse * 0.22);
+        handR.rotation.set(-0.10 - gesturePulse * 0.16, -0.06, 0.08 - gesturePulse * 0.20);
+        handL.scale.setScalar(showDeliveryCust ? 1.04 : 1);
+        handR.scale.setScalar(showDeliveryCust ? 1.04 : 1);
 
         custTray.position.set(0, 0.27, -4.35 - 0.9 * (1 - moveE));
         custSamplePreview.grp.position.set(0, 0.42, -4.35 - 0.9 * (1 - moveE));
@@ -2721,27 +2935,10 @@ export function createScene3D(THREE, container, craft, CFG) {
           waterMat.color.setHex(inWater && t < 0.82 ? 0x7dd3fc : 0x3b82a6);
 
           steam.visible = t >= 0.46;
-          if (steam.visible) {
-            for (let i = 0; i < SN; i++) {
-              if (steamLife[i] <= 0 && inWater && Math.random() < 0.58) {
-                steamLife[i] = 0.65 + Math.random() * 0.55;
-                steamPos[i * 3] = -5.6 + (Math.random() - 0.5) * 2.2;
-                steamPos[i * 3 + 1] = GROUND + 1.0;
-                steamPos[i * 3 + 2] = 2.8 + (Math.random() - 0.5) * 2.2;
-              }
-              if (steamLife[i] > 0) {
-                steamLife[i] -= dt;
-                steamPos[i * 3 + 1] += dt * (2.6 + Math.random() * 1.1);
-                steamPos[i * 3] += (Math.random() - 0.5) * dt * 1.4;
-                steamPos[i * 3 + 2] += (Math.random() - 0.5) * dt * 1.4;
-                if (steamLife[i] <= 0) steamPos[i * 3 + 1] = -20;
-              }
-            }
-            steamAttr.needsUpdate = true;
-          }
+          updateSteam(dt, inWater, -5.6, GROUND + 1.0, 2.8, 2.2, 2.2, 34, 2.35);
         } else {
           castAnimT = -1; quenchAnimT = -1; quenchWaveFired = 0;
-          stream.visible = false; steam.visible = false;
+          stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0);
           scrapPile.visible = true;
           moldPool.visible = false; moldPool.scale.set(1, 1, 1); moldMat.emissiveIntensity = 0;
           for (const sm of moldSegMeshes) sm.visible = false;
@@ -2798,34 +2995,19 @@ export function createScene3D(THREE, container, craft, CFG) {
           moldMat.emissiveIntensity = 0.55 * fillT * (1 - coolT);
 
           steam.visible = coolT > 0.05 && coolT < 0.95;
-          if (steam.visible) {
-            for (let i = 0; i < SN; i++) {
-              if (steamLife[i] <= 0 && coolT < 0.75 && Math.random() < 0.45) {
-                steamLife[i] = 0.5 + Math.random() * 0.45;
-                steamPos[i * 3] = 0.7 + (Math.random() - 0.5) * 1.4;
-                steamPos[i * 3 + 1] = GROUND + 0.55;
-                steamPos[i * 3 + 2] = 3.0 + (Math.random() - 0.5) * 0.8;
-              }
-              if (steamLife[i] > 0) {
-                steamLife[i] -= dt;
-                steamPos[i * 3 + 1] += dt * 2.4;
-                if (steamLife[i] <= 0) steamPos[i * 3 + 1] = -20;
-              }
-            }
-            steamAttr.needsUpdate = true;
-          }
+          updateSteam(dt, steam.visible && coolT < 0.75, 0.7, GROUND + 0.55, 3.0, 1.4, 0.8, 24, 2.0);
           quenchLight.position.set(0.7, GROUND + 1.4, 3.0);
           quenchLight.color.setHex(0xff9a2a);
           quenchLight.intensity = pourActive ? 26 : 10 * (1 - coolT);
         } else {
-          stream.visible = false; steam.visible = false;
+          stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0);
           rmPool.visible = false; moldMat.emissiveIntensity = 0;
           meltPool.scale.set(0.4 + 0.6 * Math.min(1, rp * 1.5), 1 + Math.sin(time * 12) * 0.06, 0.4 + 0.6 * Math.min(1, rp * 1.5));
           crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
         }
       } else {
         castAnimT = -1; quenchAnimT = -1; quenchWaveFired = 0;
-        stream.visible = false; steam.visible = false; heatRingMat.opacity = 0;
+        stream.visible = false; steam.visible = false; updateSteam(dt, false, 0, 0, 0, 0, 0, 0, 0); heatRingMat.opacity = 0;
         recDrossGrp.visible = false; rmPool.visible = false;
         crucible.rotation.set(0, 0, 0); crucible.position.set(0, GROUND, 0);
       }
@@ -2889,18 +3071,42 @@ export function createScene3D(THREE, container, craft, CFG) {
       fixtureGrp.visible = false;
       bendGuide.visible = inBend && !isFlatPiece && craftRef && !craftRef.bendDone;
       giftBox.visible = resultLike;
-      standLight.intensity = resultLike ? 38 : 0;
+      if (resultLike) {
+        if (!giftRevealActive) {
+          giftRevealActive = true;
+          giftRevealT = 0;
+          giftBox.scale.setScalar(0.82);
+          giftBox.rotation.y = -0.08;
+        }
+        giftRevealT = Math.min(1, giftRevealT + dt / 0.62);
+        const revealE = 1 - Math.pow(1 - giftRevealT, 3);
+        giftBox.scale.setScalar(0.82 + 0.18 * revealE);
+        giftBox.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.12;
+        giftBox.rotation.y = -0.08 * (1 - revealE);
+        standLight.intensity = 25 + 13 * revealE;
+      } else {
+        giftRevealActive = false;
+        giftRevealT = 0;
+        giftBox.scale.setScalar(1);
+        giftBox.position.y = GROUND;
+        giftBox.rotation.y = 0;
+        standLight.intensity = 0;
+      }
 
       if (bounceT > 0) bounceT = Math.max(0, bounceT - dt * 7.5);
       const squashY = bounceT > 0 ? (1 - 0.14 * Math.sin(Math.PI * bounceT)) : 1;
       const squashXZ = bounceT > 0 ? (1 + 0.05 * Math.sin(Math.PI * bounceT)) : 1;
 
       if (showWork && craftRef) {
-        if (craftRef.version !== lastVer || craftRef !== lastCraft || prevStage !== stage || prevMode !== md || lastSyncStage !== stage) {
-          lastVer = craftRef.version; lastCraft = craftRef; lastSyncStage = stage;
-          syncWork(inEngrave || inPolish || inWeigh || resultLike ? 1 : bendP, craftRef);
-        } else if (inBend) {
-          syncWork(bendP, craftRef);
+        // 锤击数值在输入帧先结算；3D 网格延迟到锤头接触后同步，避免金属先凹下、锤子后落下。
+        const waitForHammerContact = inHammer && pendingStrikeImpact;
+        if (!waitForHammerContact) {
+          if (craftRef.version !== lastVer || craftRef !== lastCraft || prevStage !== stage || prevMode !== md || lastSyncStage !== stage) {
+            lastVer = craftRef.version; lastCraft = craftRef; lastSyncStage = stage;
+            syncWork(inEngrave || inPolish || inWeigh || resultLike ? 1 : bendP, craftRef);
+          } else if (inBend) {
+            syncWork(bendP, craftRef);
+          }
         }
         if (inEngrave || inPolish) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 8);
@@ -2933,7 +3139,8 @@ export function createScene3D(THREE, container, craft, CFG) {
           workGroup.position.z += (2.2 - workGroup.position.z) * Math.min(1, dt * 5);
           workGroup.position.y += (GROUND + (isFlatPiece ? 1.15 : 0.85) - workGroup.position.y) * Math.min(1, dt * 5);
           workGroup.rotation.x += ((isFlatPiece ? 0.55 + inspectPitch * 0.5 : inspectPitch) - workGroup.rotation.x) * Math.min(1, dt * 6);
-          workGroup.scale.set(1, 1, 1);
+          const revealScale = giftRevealActive ? 0.94 + 0.06 * (1 - Math.pow(1 - giftRevealT, 3)) : 1;
+          workGroup.scale.setScalar(revealScale);
         } else if (inWeigh) {
           workGroup.position.x += (0 - workGroup.position.x) * Math.min(1, dt * 6);
           workGroup.position.z += (0 - workGroup.position.z) * Math.min(1, dt * 6);
@@ -3130,7 +3337,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         torch.position.set(toolPos.x, toolPos.y + 0.02, toolPos.z);
         torch.rotation.set(-0.34, 0, 0.20);
       }
-      torchLight.intensity = heating ? 40 + Math.sin(time * 42) * 10 : ((inMelt || recTorchOn) ? 5 : 0);
+      // 火焰与照明使用同一组连续波形，避免逐帧随机缩放造成的“闪烁噪点”，让火焰像稳定燃烧而非抖动贴片。
+      const flamePulse = Math.sin(time * 23.0) * 0.045 + Math.sin(time * 37.0 + 0.8) * 0.025;
+      const flameSway = Math.sin(time * 8.5) * 0.035 + Math.sin(time * 13.0 + 1.2) * 0.018;
+      torchLight.intensity = heating ? 40 + Math.sin(time * 42) * 6 + flamePulse * 28 : ((inMelt || recTorchOn) ? 5 : 0);
+      flameAnchor.rotation.z = heating ? flameSway : Math.sin(time * 2.4) * 0.012;
       let heatFlameK = 0.35;
       if (inMelt && craftRef) heatFlameK = Math.max(0, Math.min(1, (craftRef.meltMetrics().tAvg - 250) / 750));
       else if (recTorchOn) heatFlameK = Math.max(0, Math.min(1, ((rec.temp || 25) - 100) / 900));
@@ -3139,9 +3350,11 @@ export function createScene3D(THREE, container, craft, CFG) {
       const showFlame = torch.visible;
       flame.visible = heating; flameCore.visible = heating; flameBlue.visible = showFlame;
       if (heating) {
-        flame.scale.set(fk * (0.95 + Math.random() * 0.16), fk * (1.06 + Math.random() * 0.28), fk * (0.95 + Math.random() * 0.16));
-        flameCore.scale.setScalar(0.64 + heatFlameK * 0.34 + Math.random() * 0.08);
-        flameBlue.scale.setScalar(0.72 + heatFlameK * 0.18 + Math.random() * 0.06);
+        const flameWidth = 1 + flamePulse;
+        const flameHeight = 1 + flamePulse * 1.8 + Math.sin(time * 17.0) * 0.035;
+        flame.scale.set(fk * flameWidth, fk * flameHeight, fk * flameWidth);
+        flameCore.scale.setScalar(0.64 + heatFlameK * 0.34 + flamePulse * 0.55);
+        flameBlue.scale.setScalar(0.72 + heatFlameK * 0.18 + flamePulse * 0.35);
         // 低温蓝焰 → 高温橙黄焰，避免过曝发白
         setSRGB(flame.material.color, 0.50 + heatFlameK * 0.50, 0.74 + heatFlameK * 0.22, 1.0 - heatFlameK * 0.52);
         flame.material.opacity = 0.88 + heatFlameK * 0.08;
@@ -3158,8 +3371,9 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
       } else if (showFlame) {
         // 未按压时的蓝焰引火，让玩家一眼看出火枪喷嘴位置与朝向
-        flame.scale.set(0.55 + Math.random() * 0.06, 0.62 + Math.random() * 0.08, 0.55 + Math.random() * 0.06);
-        flameBlue.scale.setScalar(0.92 + Math.random() * 0.06);
+        const pilotFlicker = 1 + Math.sin(time * 11.0) * 0.025;
+        flame.scale.set(0.55 * pilotFlicker, 0.62 * (1 + Math.sin(time * 14.0) * 0.035), 0.55 * pilotFlicker);
+        flameBlue.scale.setScalar(0.92 + Math.sin(time * 9.0) * 0.025);
         setSRGB(flame.material.color, 0.45, 0.70, 1.0);
         flame.material.opacity = 0.58;
         setSRGB(flameBlue.material.color, 0.42, 0.72, 1.0);
@@ -3173,14 +3387,74 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       if (anyP) pAttr.needsUpdate = true;
 
+      // 若玩家在锤击接触前切换工序/离开工作台，取消待触发事件，避免下一单播放过期音效或火花。
+      if (!inHammer && pendingStrikeImpact) {
+        pendingStrikeImpact = false;
+        pendingStrikePoint = null;
+        pendingStrikeCallback = null;
+        strikeT = 0;
+      }
       hammer.visible = inHammer && hasPtr;
       if (inHammer) {
+        const strikeWasActive = strikeT > 0;
         if (strikeT > 0) strikeT = Math.max(0, strikeT - dt / strikeDur);
         // 锤面底边落在本地 y=0：抬起量随落锤归零，重击抬得更高、砸得更沉
         const lift = strikeT > 0 ? (0.48 + strikePower * 0.34) * Math.pow(strikeT, 1.65) : 0;
         hammer.position.set(toolPos.x, toolPos.y + lift + 0.012, toolPos.z);
         hammer.rotation.x = strikeT > 0 ? -0.22 * strikeT : 0;
         hammer.rotation.z = strikeT > 0 ? Math.sin(strikeT * Math.PI) * 0.055 : 0;
+        // 视觉/音效/震动统一在锤头抵达工件的接触帧触发，而不是举锤开始时提前爆发。
+        if (strikeWasActive && strikeT <= 0 && pendingStrikeImpact) {
+          const p = pendingStrikePoint;
+          const heavy = strikePower >= 0.8;
+          if (p) {
+            spawnSparks(p.px, p.py, p.pz, heavy ? 30 : 10, 0.85 + strikePower * 0.6);
+            spawnWave(p.px, p.py, p.pz, 1.1 + strikePower * 1.5, heavy ? 0xffd166 : 0xffe6a3);
+            // 接触瞬间给锤击点一个短促的金属压痕反光；工件真实形变在本帧后由 syncWork 写入网格。
+            hammerContactRing.position.set(p.px, p.py + 0.045, p.pz);
+            hammerContactRing.scale.setScalar(0.22);
+            hammerContactMat.color.setHex(heavy ? 0xffd166 : 0xffe3a0);
+            hammerContactMat.opacity = heavy ? 0.86 : 0.62;
+            hammerContactT = 1;
+            hammerContactRing.visible = true;
+            // 第二道更细的外扩应力环稍后跟进，形成金属受力向外传递的连续读感。
+            hammerRippleRing.position.set(p.px, p.py + 0.048, p.pz);
+            hammerRippleRing.scale.setScalar(0.16);
+            hammerRippleMat.color.setHex(heavy ? 0xffc45c : 0xffe6ae);
+            hammerRippleMat.opacity = heavy ? 0.66 : 0.44;
+            hammerRippleT = 1;
+            hammerRippleRing.visible = true;
+          }
+          shakeAmt = Math.min(0.34, shakeAmt + (heavy ? 0.18 : 0.08));
+          pendingStrikeImpact = false;
+          pendingStrikePoint = null;
+          const impactCallback = pendingStrikeCallback;
+          pendingStrikeCallback = null;
+          if (impactCallback) { try { impactCallback(); } catch (e) { console.warn('锻打接触反馈回调失败', e); } }
+        }
+      }
+
+      if (hammerContactT > 0) {
+        hammerContactT = Math.max(0, hammerContactT - dt / 0.24);
+        const eased = 1 - Math.pow(1 - hammerContactT, 2);
+        hammerContactRing.scale.setScalar(0.22 + (1 - eased) * 1.12);
+        hammerContactMat.opacity = (hammerContactT > 0 ? 0.86 : 0) * Math.pow(hammerContactT, 1.35);
+        if (hammerContactT <= 0 || !inHammer) {
+          hammerContactT = 0;
+          hammerContactRing.visible = false;
+          hammerContactMat.opacity = 0;
+        }
+      }
+      if (hammerRippleT > 0) {
+        hammerRippleT = Math.max(0, hammerRippleT - dt / 0.34);
+        const rippleE = 1 - Math.pow(1 - hammerRippleT, 2);
+        hammerRippleRing.scale.setScalar(0.16 + (1 - rippleE) * 1.48);
+        hammerRippleMat.opacity = (hammerRippleT > 0 ? 0.66 : 0) * Math.pow(hammerRippleT, 1.5);
+        if (hammerRippleT <= 0 || !inHammer) {
+          hammerRippleT = 0;
+          hammerRippleRing.visible = false;
+          hammerRippleMat.opacity = 0;
+        }
       }
 
       const bending = inBend && pointer && pointer.down && craftRef && !craftRef.bendDone;
@@ -3190,11 +3464,23 @@ export function createScene3D(THREE, container, craft, CFG) {
         bendToolGrp.position.set(toolPos.x, toolPos.y + (bending ? 0.075 : 0.24), toolPos.z);
         bendToolGrp.rotation.set(0, -ang + Math.PI / 2, bending ? -0.13 : 0);
         bendToolGrp.scale.setScalar(0.86);
-        if (bending && Math.random() < 0.22) spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55);
-      }
+        if (bending) {
+          bendSparkAcc += dt;
+          while (bendSparkAcc >= 0.085) { bendSparkAcc -= 0.085; spawnSparks(toolPos.x, toolPos.y + 0.06, toolPos.z, 2, 0.55); }
+        } else bendSparkAcc = 0;
+      } else bendSparkAcc = 0;
 
       // 电动旋转抛光笔
       const polishing = inPolish && pointer && pointer.down && pointer.u != null;
+      if (inPolish && craftRef) {
+        const sweep = time * 0.42;
+        polishSweepLight.position.set(workGroup.position.x + Math.sin(sweep) * 4.8, GROUND + 7.2, workGroup.position.z + 4.8 + Math.cos(sweep) * 1.2);
+        polishSweepLight.target.position.set(workGroup.position.x, workGroup.position.y + 0.28, workGroup.position.z);
+        // 复用本帧已计算的反射强度，避免为了灯光额外重复扫描抛光网格。
+        polishSweepLight.intensity = 0.24 + Math.max(0, goldMat.envMapIntensity - 1.55) * 0.52;
+      } else {
+        polishSweepLight.intensity = 0;
+      }
       rotaryPen.visible = inPolish && hasPtr;
       if (inPolish && hasPtr) {
         const ang = Math.atan2(toolPos.x, toolPos.z);
@@ -3205,10 +3491,14 @@ export function createScene3D(THREE, container, craft, CFG) {
         buffTip.rotation.y += dt * (polishing ? 46 : 8);
         polishLight.position.set(toolPos.x + radX * 0.9, toolPos.y + 0.75, toolPos.z + radZ * 0.9);
         polishLight.intensity = polishing ? 26 : 8;
-        if (polishing && Math.random() < 0.13) spawnSparks(toolPos.x, toolPos.y + 0.02, toolPos.z, 2, 0.62);
-        if (polishing && Math.random() < 0.10) spawnWave(toolPos.x, toolPos.y + 0.01, toolPos.z, 0.42, 0xfff3c4);
+        if (polishing) {
+          polishSparkAcc += dt; polishWaveAcc += dt;
+          while (polishSparkAcc >= 0.085) { polishSparkAcc -= 0.085; spawnSparks(toolPos.x, toolPos.y + 0.02, toolPos.z, 2, 0.62); }
+          while (polishWaveAcc >= 0.12) { polishWaveAcc -= 0.12; spawnWave(toolPos.x, toolPos.y + 0.01, toolPos.z, 0.42, 0xfff3c4); }
+        } else { polishSparkAcc = 0; polishWaveAcc = 0; }
       } else {
         polishLight.intensity = 0;
+        polishSparkAcc = 0; polishWaveAcc = 0;
       }
 
       // 高频微雕电刻笔
@@ -3223,9 +3513,13 @@ export function createScene3D(THREE, container, craft, CFG) {
         burTip.rotation.y += dt * (engraving ? 64 : 12);
         engraveLight.position.set(toolPos.x + radX * 0.75, toolPos.y + 0.58, toolPos.z + radZ * 0.75);
         engraveLight.intensity = engraving ? 24 : 6;
-        if (engraving && Math.random() < 0.17) spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, 2, 0.62);
+        if (engraving) {
+          engraveSparkAcc += dt;
+          while (engraveSparkAcc >= 0.075) { engraveSparkAcc -= 0.075; spawnSparks(toolPos.x, toolPos.y + 0.015, toolPos.z, 2, 0.62); }
+        } else engraveSparkAcc = 0;
       } else {
         engraveLight.intensity = 0;
+        engraveSparkAcc = 0;
       }
 
       if (!inPolish && !inEngrave) {

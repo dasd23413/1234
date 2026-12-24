@@ -164,10 +164,11 @@ export function createScene2D(container, craft, CFG) {
     pick,
     setStage() {},
     orbitInspect() {},
-    strike(u, v) {
+    strike(u, v, worldPt, power, onImpact) {
       ptr.u = u; ptr.v = v;
       ripples.push({ u, v, t: 0, maxT: 0.38 });
       if (ripples.length > 8) ripples.shift();
+      if (typeof onImpact === 'function') onImpact();
     },
     tick(dt, stage, pointer, craftRef, modeArg, upgradesArg, extraArg) {
       time += dt;
