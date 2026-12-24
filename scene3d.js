@@ -446,20 +446,37 @@ export function createScene3D(THREE, container, craft, CFG) {
       return s;
     };
     if (catId === 'bangle') {
-      // 古法素圈实心手镯：厚实圆管，光面/磨砂金质感
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.072, 20, 72), mat));
+      // 古法实心手镯：圆润主体之外增加双道细边棱与低起伏珠点，避免单根圆管的玩具感。
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.072, 24, 96), mat));
+      for (const z of [-0.052, 0.052]) {
+        const rail = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.010, 8, 96), mat);
+        rail.position.z = z; g.add(rail);
+      }
+      for (let k = 0; k < 32; k++) {
+        const a = k / 32 * Math.PI * 2;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), mat);
+        bead.position.set(Math.cos(a) * 0.43, Math.sin(a) * 0.43, 0.069);
+        g.add(bead);
+      }
     } else if (catId === 'ring') {
       // 古法素圈宽边戒指：圆角矩形截面实心戒圈
       const prof = [[0.150, -0.075], [0.214, -0.078], [0.232, -0.060], [0.232, 0.060], [0.214, 0.078], [0.150, 0.075], [0.144, 0.050], [0.144, -0.050], [0.150, -0.075]].map(([x, y]) => new THREE.Vector2(x, y));
-      const band = new THREE.Mesh(new THREE.LatheGeometry(prof, 56), mat);
+      const band = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), mat);
       band.rotation.x = Math.PI / 2; g.add(band);
+      // 戒圈正面增加窄幅双肩金棱，边缘高光能读出真实厚度与倒角。
+      for (const z of [-0.052, 0.052]) {
+        const shoulder = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.008, 8, 64), mat);
+        shoulder.position.z = z; g.add(shoulder);
+      }
     } else if (catId === 'stud') {
       // 金豆豆耳钉：一对光面金球 + 细耳针 + 蝴蝶耳堵
       for (const sx of [-0.17, 0.17]) {
         const sg = new THREE.Group(); sg.position.x = sx;
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 20, 16), mat);
-        ball.scale.z = 0.94; sg.add(ball);
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 8), mat);
+        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.102, 0.035, 24), mat);
+        bezel.position.z = -0.018; sg.add(bezel);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 24, 18), mat);
+        ball.scale.z = 0.94; ball.position.z = 0.012; sg.add(ball);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10), mat);
         pin.rotation.x = Math.PI / 2; pin.position.z = -0.10; sg.add(pin);
         const clutch = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.050, 0.03, 12), mat);
         clutch.rotation.x = Math.PI / 2; clutch.position.z = -0.185; sg.add(clutch);
@@ -469,9 +486,12 @@ export function createScene3D(THREE, container, craft, CFG) {
       // 古法素圈耳环：一对圆环 + 下缘金珠点缀
       for (const ex of [-0.19, 0.19]) {
         const eg = new THREE.Group(); eg.position.x = ex;
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 14, 44), mat);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 16, 64), mat);
         eg.add(hoop);
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), mat);
+        // 耳环开合铰链与底部金珠形成清晰结构，不再像单一圆圈。
+        const hingeCap = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), mat);
+        hingeCap.position.set(0, 0.178, 0.018); eg.add(hingeCap);
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), mat);
         bead.scale.z = 0.85; bead.position.set(0, -0.18, 0.025); eg.add(bead);
         for (const da of [-0.38, 0.38]) {
           const dot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat);
@@ -494,8 +514,17 @@ export function createScene3D(THREE, container, craft, CFG) {
       }
       const cbead = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), mat);
       cbead.position.set(0, 0.235, 0.052); g.add(cbead);
-      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 8, 18), mat);
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 10, 24), mat);
       bail.position.set(0, 0.325, 0); g.add(bail);
+      // 牌面中心增加浅浮雕圆章与对称卷草，给正面留出清晰的层级焦点。
+      const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.112, 0.018, 32), mat);
+      medallion.rotation.x = Math.PI / 2; medallion.position.set(0, 0.015, 0.061); g.add(medallion);
+      const medallionRim = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.008, 8, 32), mat);
+      medallionRim.position.set(0, 0.015, 0.075); g.add(medallionRim);
+      for (const sx of [-1, 1]) {
+        const curl = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.008, 6, 20, Math.PI * 1.35), mat);
+        curl.position.set(sx * 0.105, -0.105, 0.066); curl.rotation.z = sx < 0 ? 0.35 : Math.PI - 0.35; g.add(curl);
+      }
     } else if (catId === 'necklace') {
       // 扁椭圆细链：连续芯链 + 56 个交错链节 + 龙虾扣 + 水滴形莲纹吊坠
       const rx = 0.345, ry = 0.315, cy = 0.055;
