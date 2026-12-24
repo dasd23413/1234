@@ -1211,3 +1211,42 @@ button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
   button { transition: none !important; }
   button:active:not(:disabled) { transform: none; }
 }
+
+/* ---- Atelier visual polish pass: clear hierarchy, crisp controls, calm premium surfaces ---- */
+:root {
+  --atelier-ink: #252b31;
+  --atelier-gold: #c89b4b;
+  --atelier-gold-light: #ead6a9;
+}
+#stage {
+  background: radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.18), rgba(37,43,49,.035) 76%);
+}
+#topbar {
+  border-bottom: 1px solid rgba(211,185,133,.22);
+  box-shadow: 0 5px 22px rgba(24,29,34,.14);
+}
+.shopStageDock {
+  filter: drop-shadow(0 10px 24px rgba(20,24,28,.12));
+}
+.shopBottomBar {
+  border: 1px solid rgba(215,185,128,.24);
+  box-shadow: 0 12px 34px rgba(8,13,17,.28), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.qChip, .toolBtn, .barNav button {
+  transition: transform .16s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.qChip:hover, .toolBtn:hover, .barNav button:hover {
+  transform: translateY(-1px);
+}
+button:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid var(--atelier-gold-light);
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  #stage { background: radial-gradient(ellipse at 50% 34%, rgba(255,255,255,.13), rgba(37,43,49,.045) 78%); }
+  .shopBottomBar { box-shadow: 0 8px 24px rgba(8,13,17,.24); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qChip, .toolBtn, .barNav button { transition: none !important; }
+  .qChip:hover, .toolBtn:hover, .barNav button:hover { transform: none; }
+}
