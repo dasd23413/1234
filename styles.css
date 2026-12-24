@@ -1003,3 +1003,211 @@ button:disabled { opacity: .38; filter: saturate(.5); }
   .card, .modalBox, .drawerBox { animation: atelierSurfaceIn .24s cubic-bezier(.2,.75,.25,1) both; }
   @keyframes atelierSurfaceIn { from { opacity: 0; transform: translateY(9px) scale(.992); } to { opacity: 1; transform: translateY(0) scale(1); } }
 }
+
+
+/* ---- 第十五批：经营界面布局精修（让 3D 工坊成为主视觉） ---- */
+.panel.shopOverlay {
+  gap: 0;
+  padding: calc(62px + env(safe-area-inset-top, 0px)) clamp(16px, 2.4vw, 34px) calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.shopTopCluster {
+  max-width: min(720px, 100%);
+  gap: 7px;
+}
+.evBanner {
+  min-height: 34px;
+  padding: 6px 11px;
+  gap: 7px;
+  border-radius: 11px;
+  box-shadow: 0 8px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.evTag { padding: 3px 8px; letter-spacing: .02em; }
+.tutBanner {
+  max-width: min(620px, 100%);
+  padding: 7px 11px;
+  line-height: 1.45;
+  border-radius: 10px;
+}
+.shopStageDock {
+  width: min(390px, 38vw);
+  align-self: flex-end;
+  margin: auto 0 14px auto;
+  gap: 8px;
+}
+.queueBar {
+  width: 100%;
+  padding: 2px 1px 5px;
+  gap: 7px;
+  scroll-snap-type: x proximity;
+}
+.qChip {
+  min-height: 43px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  scroll-snap-align: end;
+}
+.bubbleZone { align-items: flex-end; }
+.custBubble {
+  max-height: min(38vh, 360px);
+  padding: 14px 15px;
+  gap: 9px;
+  border-radius: 18px;
+}
+.bubbleTitle b { font-size: 15px; }
+.custLineBox, .bubbleLine { line-height: 1.52; }
+.bubbleActs { gap: 7px; }
+.bubbleActs button { min-height: 38px; }
+.shopBottomBar {
+  width: min(1320px, 100%);
+  align-self: center;
+  min-height: 58px;
+  padding: 8px 10px 8px 12px;
+  gap: 12px;
+  border-radius: 17px;
+}
+.barNav { gap: 7px; }
+.barNav button {
+  min-height: 39px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.barTools { padding-left: 10px; border-left: 1px solid rgba(236,226,202,.13); }
+.closeDayBtn {
+  min-height: 41px;
+  padding: 9px 17px;
+  border-radius: 11px;
+  font-weight: 750;
+  letter-spacing: .02em;
+}
+.drawerMask { padding-top: calc(66px + env(safe-area-inset-top, 0px)); }
+.drawerBox {
+  max-height: min(84vh, 820px);
+  padding: 19px 22px 22px;
+  gap: 12px;
+  border-radius: 21px 21px 17px 17px;
+}
+.drawerHead { padding-bottom: 12px; }
+.drawerHead h3 { font-size: 18px; letter-spacing: .02em; }
+.drawerBody { max-height: min(68vh, 640px); overscroll-behavior: contain; }
+.drawerTabs { gap: 7px; }
+.drawerTabs button { min-height: 38px; padding: 8px 14px; }
+button { min-height: 36px; }
+button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+#topbar { min-height: 48px; }
+.stat { scrollbar-width: none; }
+.stat::-webkit-scrollbar { display: none; }
+
+@media (max-width: 1024px) {
+  .shopStageDock { width: min(390px, 46vw); }
+  .shopBottomBar { gap: 8px; }
+  .barNav button { padding-left: 10px; padding-right: 10px; }
+}
+
+@media (max-width: 720px) {
+  #topbar {
+    min-height: 58px;
+    align-items: flex-start;
+    gap: 7px;
+    padding: calc(7px + env(safe-area-inset-top, 0px)) 9px 7px;
+    overflow: visible;
+  }
+  .brandRow { gap: 5px; min-height: 30px; }
+  .brand { font-size: 10px; letter-spacing: .55px; gap: 4px; }
+  .brand .brandZh { font-size: 10px; }
+  .topIconBtn { padding: 4px 6px; min-height: 28px; }
+  .stat {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 0 4px;
+    touch-action: pan-x;
+  }
+  .statCell { flex: 0 0 auto; padding: 3px 5px; border-radius: 7px; }
+  .panel.shopOverlay {
+    padding: calc(68px + env(safe-area-inset-top, 0px)) 9px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 0;
+  }
+  .shopTopCluster { max-width: 100%; gap: 5px; }
+  .evBanner { min-height: 30px; padding: 5px 8px; gap: 5px; }
+  .tutBanner { max-width: 100%; padding: 6px 9px; font-size: 11px; }
+  .shopStageDock {
+    width: 100%;
+    align-self: stretch;
+    margin: auto 0 7px;
+    gap: 5px;
+  }
+  .queueBar { padding-bottom: 3px; gap: 5px; }
+  .qChip { min-height: 39px; padding: 5px 9px; }
+  .bubbleZone { justify-content: stretch; }
+  .custBubble {
+    max-height: min(39vh, 310px);
+    padding: 10px 11px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .bubbleTitle b { font-size: 14px; }
+  .custLineBox, .bubbleLine { font-size: 12px; line-height: 1.42; }
+  .bubbleActs button { min-height: 38px; }
+  .shopBottomBar {
+    width: 100%;
+    min-height: 52px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 13px;
+  }
+  .barNav {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 5px;
+    padding: 1px 0;
+    touch-action: pan-x;
+  }
+  .barNav button {
+    min-height: 38px;
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+  .barTools {
+    flex: 0 0 auto;
+    padding-left: 6px;
+    border-left: 1px solid rgba(236,226,202,.13);
+  }
+  .closeDayBtn {
+    width: auto;
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .drawerMask {
+    padding: calc(66px + env(safe-area-inset-top, 0px)) 7px calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+  .drawerBox { max-height: 86dvh; padding: 13px 12px 15px; gap: 8px; }
+  .drawerHead h3 { font-size: 16px; }
+  .drawerBody { max-height: 70dvh; }
+  .drawerTabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .drawerTabs button { flex: 0 0 auto; min-height: 38px; }
+}
+
+@media (max-width: 380px) {
+  .brand .brandEn { display: none; }
+  .stat { gap: 3px; }
+  .statCell { padding: 3px 4px; }
+  .shopBottomBar { gap: 4px; padding: 5px; }
+  .barNav { gap: 4px; }
+  .barNav button { padding: 6px 7px; font-size: 10px; }
+  .closeDayBtn { padding: 6px 8px; font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none !important; }
+  button:active:not(:disabled) { transform: none; }
+}
