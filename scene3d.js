@@ -2641,6 +2641,9 @@ export function createScene3D(THREE, container, craft, CFG) {
         eyeL.scale.y = eyeR.scale.y = 1 - blinkPulse * 0.92;
         browL.rotation.z = browTilt;
         browR.rotation.z = -browTilt;
+        const smileK = custReactT > 0 && custReactType === 'happy' ? 1 : (showDeliveryCust ? 0.82 : 0.58);
+        mouthMesh.scale.set(1, smileK, 1);
+        mouthMesh.rotation.z = Math.PI + (custReactT > 0 && custReactType === 'annoyed' ? 0.28 : 0);
         custArmPivotL.rotation.x = armRotLX;
         custArmPivotR.rotation.x = armRotRX;
         // 手腕与手指跟随情绪动作：展示时掌心微开，开心时轻轻挥手，避免手臂像硬杆。
