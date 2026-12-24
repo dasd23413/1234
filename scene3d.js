@@ -1858,6 +1858,64 @@ export function createScene3D(THREE, container, craft, CFG) {
   let giftRevealT = 0, giftRevealActive = false;
   const standLight = new THREE.PointLight(0xfff2db, 0, 15, 2); standLight.position.set(-3.5, 5.2, 3.5); scene.add(standLight);
 
+  // ---- 成品专属精品陈列台：黑曜石底座、香槟金双层转盘与品类适配托座 ----
+  // 与工件分离，避免改变加工网格、命中坐标和成品检查手势。
+  const displayStage = new THREE.Group();
+  displayStage.position.set(-4.2, GROUND, 2.2);
+  const displayDarkMat = new THREE.MeshStandardMaterial({ color: 0x202a35, roughness: 0.34, metalness: 0.34, envMapIntensity: 1.15 });
+  const displayVelvetMat = new THREE.MeshStandardMaterial({ color: 0x344052, roughness: 0.88, metalness: 0.02 });
+  const displayBase = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.88, 0.28, 64), displayDarkMat);
+  displayBase.position.y = 0.14; displayStage.add(displayBase);
+  const displayBaseTrim = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.035, 10, 72), brassMat);
+  displayBaseTrim.rotation.x = Math.PI / 2; displayBaseTrim.position.y = 0.29; displayStage.add(displayBaseTrim);
+  const displayTop = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.58, 0.12, 64), displayVelvetMat);
+  displayTop.position.y = 0.34; displayStage.add(displayTop);
+  const displayTopRim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.022, 8, 72), goldPolishMat);
+  displayTopRim.rotation.x = Math.PI / 2; displayTopRim.position.y = 0.405; displayStage.add(displayTopRim);
+  const displayInlay = new THREE.Mesh(new THREE.CircleGeometry(1.28, 64), new THREE.MeshStandardMaterial({ color: 0x596273, roughness: 0.72, metalness: 0.08 }));
+  displayInlay.rotation.x = -Math.PI / 2; displayInlay.position.y = 0.407; displayStage.add(displayInlay);
+  // 八枚微型黄铜定位钉形成精密珠宝展台的环形刻度。
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), brassMat);
+    pin.position.set(Math.cos(a) * 1.16, 0.435, Math.sin(a) * 1.16);
+    displayStage.add(pin);
+  }
+  // 中央软垫按品类切换：戒指托、环形托、耳饰双托、吊坠/长命锁托。
+  const displaySupports = {};
+  const supportPillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.20, 0.82), displayVelvetMat);
+  supportPillow.position.set(0, 0.57, 0);
+  supportPillow.rotation.x = -0.06;
+  displaySupports.ring = new THREE.Group(); displaySupports.ring.add(supportPillow.clone());
+  const ringCushion = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.36, 0.42, 28), displayDarkMat);
+  ringCushion.position.set(0, 0.78, 0); displaySupports.ring.add(ringCushion);
+  displaySupports.bangle = new THREE.Group(); displaySupports.bangle.add(supportPillow.clone());
+  const bangleRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.15, 24), displayDarkMat);
+  bangleRoll.position.set(0, 0.92, 0); displaySupports.bangle.add(bangleRoll);
+  displaySupports.stud = new THREE.Group();
+  for (const x of [-0.34, 0.34]) {
+    const studPad = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.18, 20), displayDarkMat);
+    studPad.position.set(x, 0.55, 0); displaySupports.stud.add(studPad);
+  }
+  displaySupports.earring = new THREE.Group(); displaySupports.earring.add(supportPillow.clone());
+  const earringBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.10, 0.12), brassMat);
+  earringBar.position.set(0, 0.88, -0.12); displaySupports.earring.add(earringBar);
+  displaySupports.pendant = new THREE.Group(); displaySupports.pendant.add(supportPillow.clone());
+  const pendantRest = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.16), displayDarkMat);
+  pendantRest.position.set(0, 0.88, -0.22); displaySupports.pendant.add(pendantRest);
+  displaySupports.necklace = new THREE.Group();
+  const necklaceBust = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.58, 0.90, 28), displayVelvetMat);
+  necklaceBust.position.set(0, 0.88, -0.28); displaySupports.necklace.add(necklaceBust);
+  displaySupports.lock = new THREE.Group(); displaySupports.lock.add(supportPillow.clone());
+  const lockRest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.28), displayDarkMat);
+  lockRest.position.set(0, 0.72, 0); displaySupports.lock.add(lockRest);
+  displaySupports.buddha = displaySupports.pendant.clone();
+  for (const g of Object.values(displaySupports)) { g.visible = false; displayStage.add(g); }
+  scene.add(displayStage);
+  const displayAccentLight = new THREE.PointLight(0xffe4ae, 0, 12, 2);
+  displayAccentLight.position.set(-4.2, 4.6, 2.0); scene.add(displayAccentLight);
+  let activeDisplaySupport = '';
+
   const weldLight = new THREE.PointLight(0xffe7a8, 0, 16, 2); weldLight.position.set(0, 1.8, 0); scene.add(weldLight);
   const polishLight = new THREE.PointLight(0xfff6e5, 0, 10, 2); scene.add(polishLight);
   // 抛光专用移动软箱反射光：在金面上扫出连续高光，帮助玩家读出抛光前后的粗糙度差异。
@@ -3070,7 +3128,19 @@ export function createScene3D(THREE, container, craft, CFG) {
       mandrel.visible = false;
       fixtureGrp.visible = false;
       bendGuide.visible = inBend && !isFlatPiece && craftRef && !craftRef.bendDone;
-      giftBox.visible = resultLike;
+      // 新陈列台取代旧大礼盒底板；两者同坐标，旧盒体必须隐藏以免遮挡首饰。\n      giftBox.visible = false;
+      displayStage.visible = resultLike;
+      const displayCat = (craftRef && craftRef.category) || resCat || 'ring';
+      for (const [cat, support] of Object.entries(displaySupports)) support.visible = resultLike && cat === displayCat;
+      if (resultLike) {
+        if (activeDisplaySupport !== displayCat) activeDisplaySupport = displayCat;
+        displayStage.rotation.y = Math.sin(time * 0.22) * 0.025;
+        displayAccentLight.intensity = 8 + 4 * Math.sin(Math.min(1, giftRevealT) * Math.PI * 0.5);
+      } else {
+        activeDisplaySupport = '';
+        displayStage.rotation.y = 0;
+        displayAccentLight.intensity = 0;
+      }
       if (resultLike) {
         if (!giftRevealActive) {
           giftRevealActive = true;
@@ -3080,9 +3150,11 @@ export function createScene3D(THREE, container, craft, CFG) {
         }
         giftRevealT = Math.min(1, giftRevealT + dt / 0.62);
         const revealE = 1 - Math.pow(1 - giftRevealT, 3);
-        giftBox.scale.setScalar(0.82 + 0.18 * revealE);
-        giftBox.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.12;
-        giftBox.rotation.y = -0.08 * (1 - revealE);
+        giftBox.scale.setScalar(1);
+        giftBox.position.y = GROUND;
+        giftBox.rotation.y = 0;
+        displayStage.scale.setScalar(0.82 + 0.18 * revealE);
+        displayStage.position.y = GROUND + Math.sin(revealE * Math.PI) * 0.08;
         standLight.intensity = 25 + 13 * revealE;
       } else {
         giftRevealActive = false;
@@ -3090,7 +3162,10 @@ export function createScene3D(THREE, container, craft, CFG) {
         giftBox.scale.setScalar(1);
         giftBox.position.y = GROUND;
         giftBox.rotation.y = 0;
+        displayStage.scale.setScalar(1);
+        displayStage.position.y = GROUND;
         standLight.intensity = 0;
+        displayAccentLight.intensity = 0;
       }
 
       if (bounceT > 0) bounceT = Math.max(0, bounceT - dt * 7.5);
