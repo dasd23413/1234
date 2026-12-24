@@ -2429,9 +2429,9 @@ function doStrike(now, power = 0.55) {
   const r = craft.hammerStrike(pointer.u, pointer.v, pw, gapSec);
   const impactFeedback = () => { sfx.hammer(); haptic(heavy ? 22 : 10); };
   if (scene && scene.strike) {
-    // 3D 场景把音效/震动回调绑定到锤头接触帧；2D 兼容场景立即反馈。
-    scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw, impactFeedback);
-    if (scene.dom && scene.dom.tagName === 'CANVAS' && !scene.renderer) impactFeedback();
+    // 3D 场景把音效/震动绑定到锤头接触帧；2D 兼容场景维持即时反馈。
+    if (scene.renderer) scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw, impactFeedback);
+    else { scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw); impactFeedback(); }
   } else impactFeedback();
   if (craft.hardness > 0.92) resetCombo(); else bumpCombo();
   lastStrike = now;
