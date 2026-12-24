@@ -1,8 +1,11 @@
-// characters.js — 《金匠小铺》重制版：程序化角色（顾客 / 金匠）
+// characters.js — 《金匠小铺》V3：程序化角色（顾客 / 金匠）
 // 无外部依赖。调用方传入 THREE 命名空间。
 //   createCharacter(THREE, { role: 'customer'|'smith', seed }) ->
 //   { group, update(t, dt), setEmotion(name), gesture(name),
 //     walkTo(pos, duration, onDone), faceTowards(vec), headLook(vec|null) }
+// gesture：give/receive/wave/work/think（v2）+ inspect 举起成品端详、
+//   present 双手递出成品（V3，成品检查/交付演出）；work 时右手持工具、
+//   左手扶工件，姿势随敲击节奏起伏。比例微调：头身比约 1:7.2 更自然。
 // 总高约 1.7 单位，脚底在 group 原点，面朝 +Z。所有动画在 update 内推进。
 
 // ---------------------------------------------------------------- 工具
@@ -88,14 +91,14 @@ export function createCharacter(THREE, opts = {}) {
   }
 
   // ================================================================ 骨架
-  // 比例：总高 ~1.7，头高 ~0.26（头身比约 1:6.5）
+  // 比例：总高 ~1.7，头高 ~0.235（头身比约 1:7.2，V3 微调更自然）
   const group = new THREE.Group();
   group.name = `character:${role}:${seed}`;
   const body = new THREE.Group();          // 呼吸 / 起伏 / 跳跃作用层
   group.add(body);
 
-  const HIP_Y = 0.90, SHOULDER_Y = 1.36, NECK_Y = 1.42, HEAD_Y = 1.555;
-  const HEAD_R = 0.128;
+  const HIP_Y = 0.92, SHOULDER_Y = 1.38, NECK_Y = 1.44, HEAD_Y = 1.565;
+  const HEAD_R = 0.116;
 
   const hips = new THREE.Group();
   hips.position.y = HIP_Y;
@@ -319,48 +322,78 @@ export function createCharacter(THREE, opts = {}) {
     body.add(shoulder);
     const pad = ball(0.068 * build, topMat, 16, 12); // 肩头
     shoulder.add(pad);
-    const upper = capsule(0.052 * build, 0.17, topMat); // 袖子
-    upper.position.y = -0.14;
+    const upper = capsule(0.052 * build, 0.19, topMat); // 袖子
+    upper.position.y = -0.15;
     shoulder.add(upper);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.27;
+    elbow.position.y = -0.29;
     shoulder.add(elbow);
     const foreMat = role === 'smith' ? accentMat : (rand() < 0.5 ? topMat : skinMat);
-    const fore = capsule(0.042 * build, 0.15, foreMat); // 金匠是袖套
-    fore.position.y = -0.125;
+    const fore = capsule(0.042 * build, 0.17, foreMat); // 金匠是袖套
+    fore.position.y = -0.135;
     elbow.add(fore);
     if (role === 'smith') { // 袖套口松紧带
       const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.012, 8, 20), darkMat);
       cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.215;
+      cuff.position.y = -0.235;
       elbow.add(cuff);
     }
     const hand = ball(0.048, skinMat, 16, 12);
     hand.scale.set(0.82, 1.15, 0.95);
-    hand.position.y = -0.285;
+    hand.position.y = -0.305;
     elbow.add(hand);
     // 拇指小球，握持感
     const thumb = ball(0.02, skinMat, 10, 8);
-    thumb.position.set(-side * 0.035, -0.26, 0.03);
+    thumb.position.set(-side * 0.035, -0.28, 0.03);
     elbow.add(thumb);
     return { shoulder, elbow, hand, side };
   }
   const armL = makeArm(-1);
   const armR = makeArm(1);
 
+  // 右手工具（work 手势时显现：小锤/刻刀合一的工匠工具，握持姿势）
+  const handTool = new THREE.Group();
+  {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.3, 10),
+                                mat(0x8a5a34, 0.85));
+    grip.position.y = -0.1;
+    const headBlock = box(0.05, 0.055, 0.13,
+      new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.9, roughness: 0.35 }));
+    headBlock.position.y = -0.26;
+    handTool.add(grip, headBlock);
+    handTool.position.set(0, -0.3, 0.03);
+    handTool.rotation.x = 0.5;
+    handTool.visible = false;
+    armR.elbow.add(handTool);
+  }
+  // 左手托盘（inspect/present 时托着成品的小托盘，成品检查演出）
+  const handTray = new THREE.Group();
+  {
+    const trayMat = new THREE.MeshStandardMaterial({
+      color: 0xd9a441, metalness: 1, roughness: 0.35 });
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.018, 24), trayMat);
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 24),
+                                   mat(0x5c2432, 0.95));
+    cushion.position.y = 0.016;
+    handTray.add(tray, cushion);
+    handTray.position.set(0, -0.33, 0.05);
+    handTray.visible = false;
+    armL.elbow.add(handTray);
+  }
+
   // ---- 腿（髋枢轴 -> 大腿 -> 膝枢轴 -> 小腿 -> 鞋）
   function makeLeg(side) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.095 * build, HIP_Y - 0.02, 0);
     body.add(hip);
-    const thigh = capsule(0.075 * build, 0.26, bottomMat);
-    thigh.position.y = -0.21;
+    const thigh = capsule(0.075 * build, 0.28, bottomMat);
+    thigh.position.y = -0.22;
     hip.add(thigh);
     const knee = new THREE.Group();
-    knee.position.y = -0.43;
+    knee.position.y = -0.45;
     hip.add(knee);
-    const shin = capsule(0.056 * build, 0.25, bottomMat);
-    shin.position.y = -0.20;
+    const shin = capsule(0.056 * build, 0.27, bottomMat);
+    shin.position.y = -0.21;
     knee.add(shin);
     const shoe = box(0.095, 0.06, 0.23, shoeMat);
     shoe.position.set(0, -0.415, 0.045);
@@ -455,7 +488,10 @@ export function createCharacter(THREE, opts = {}) {
   };
   state.emoTarget = { ...EMOTIONS.neutral };
 
-  const GESTURE_DURATIONS = { give: 1.6, receive: 1.6, wave: 1.8, work: 2.4, think: 2.0 };
+  const GESTURE_DURATIONS = {
+    give: 1.6, receive: 1.6, wave: 1.8, work: 2.4, think: 2.0,
+    inspect: 2.8, present: 2.2,
+  };
 
   function setEmotion(name) {
     if (!EMOTIONS[name]) name = 'neutral';
@@ -498,7 +534,7 @@ export function createCharacter(THREE, opts = {}) {
     const e = envelope(t);
     const P = {
       L: { sx: 0, sz: 0, ex: 0 }, R: { sx: 0, sz: 0, ex: 0 },
-      bow: 0, headTilt: 0,
+      bow: 0, headTilt: 0, headPitch: 0,
     };
     if (name === 'give') {           // 右手递出，掌心向上感 + 微鞠躬
       P.R.sx = -1.25 * e; P.R.ex = -0.25 * e; P.R.sz = -0.1 * e;
@@ -512,12 +548,34 @@ export function createCharacter(THREE, opts = {}) {
       P.R.sx = -2.75 * e; P.R.sz = -0.35 * e;
       P.R.ex = (-0.25 + Math.sin(time * 11) * 0.45 * e) * e;
       P.headTilt = 0.1 * e;
-    } else if (name === 'work') {    // 双手在台面上敲打 / 打磨
-      const tap = Math.sin(time * 9) * 0.22 * e;
-      const tap2 = Math.sin(time * 9 + Math.PI) * 0.13 * e;
-      P.R.sx = (-0.95 + tap) * e; P.R.ex = (-0.55 - tap * 0.7) * e;
-      P.L.sx = (-0.8 + tap2) * e; P.L.ex = (-0.7 - tap2 * 0.5) * e;
-      P.bow = 0.22 * e;
+    } else if (name === 'work') {    // 右手持工具敲打/打磨，左手扶工件
+      // 敲击节奏：抬起蓄势慢、落下快（非对称波形），身体随之起伏
+      const phase = (time * 1.9) % 1;
+      const strike = phase < 0.62
+        ? smooth(phase / 0.62) * 0.5            // 缓慢抬起
+        : 0.5 - smooth((phase - 0.62) / 0.38) * 0.72; // 快速落下过冲
+      P.R.sx = (-1.02 + strike * 0.55) * e;
+      P.R.ex = (-0.62 - strike * 0.5) * e;
+      P.R.sz = -0.12 * e;
+      // 左手压住工件，几乎不动，只随敲击轻颤
+      const tremor = Math.sin(time * 19) * 0.012 * e;
+      P.L.sx = (-0.88 + tremor) * e; P.L.ex = (-0.78) * e; P.L.sz = 0.18 * e;
+      P.bow = (0.24 + strike * 0.05) * e;
+      P.headTilt = 0.04 * e;
+      P.headPitch = 0.3 * e; // 低头盯工件
+    } else if (name === 'inspect') { // 举起成品端详：右手高举微转，左手托盘，头凑近
+      const turn = Math.sin(time * 1.4) * 0.16 * e; // 缓慢转动成品看反光
+      P.R.sx = (-1.72 + turn) * e; P.R.ex = (-0.85 - turn * 0.6) * e; P.R.sz = -0.2 * e;
+      P.L.sx = (-0.72) * e; P.L.ex = (-1.05) * e; P.L.sz = 0.3 * e;
+      P.bow = 0.08 * e;
+      P.headTilt = (0.14 + Math.sin(time * 0.9) * 0.05) * e;
+      P.headPitch = -0.17 * e; // 抬头看举起的成品
+    } else if (name === 'present') { // 双手递出成品：托盘前送 + 微鞠躬
+      P.L.sx = (-1.08) * e; P.L.ex = (-0.32) * e; P.L.sz = 0.26 * e;
+      P.R.sx = (-1.08) * e; P.R.ex = (-0.32) * e; P.R.sz = -0.26 * e;
+      P.bow = 0.2 * e;
+      P.headTilt = -0.03 * e;
+      P.headPitch = 0.1 * e;
     } else if (name === 'think') {   // 右手托腮，头微歪
       P.R.sx = -0.55 * e; P.R.ex = -2.25 * e; P.R.sz = -0.15 * e;
       P.L.sx = -0.3 * e; P.L.ex = -1.15 * e; P.L.sz = 0.3 * e;
@@ -564,13 +622,18 @@ export function createCharacter(THREE, opts = {}) {
 
     // ---- 手势队列
     let pose = null;
+    let gestureName = null;
     if (state.gestures.length) {
       const g = state.gestures[0];
       g.elapsed += dt;
       const gt = clamp(g.elapsed / g.duration, 0, 1);
       pose = gesturePose(g.name, gt, time);
+      gestureName = g.name;
       if (gt >= 1) state.gestures.shift();
     }
+    // 工具/托盘随手势显现（work 持工具，inspect/present 托成品）
+    handTool.visible = gestureName === 'work';
+    handTray.visible = gestureName === 'inspect' || gestureName === 'present';
 
     // ---- 表情插值
     const ek = clamp(dt * 8, 0, 1);
@@ -630,7 +693,8 @@ export function createCharacter(THREE, opts = {}) {
 
     // ---- 头部：微转 / 注视 / 表情姿态
     let wantYaw = Math.sin(time * 0.42 + seed * 2.3) * 0.14 * (1 - wb);
-    let wantPitch = Math.sin(time * 0.63 + seed) * 0.045 + state.emo.headPitch + nodPitch;
+    let wantPitch = Math.sin(time * 0.63 + seed) * 0.045 + state.emo.headPitch + nodPitch
+      + (pose ? pose.headPitch : 0);
     if (state.headLookTarget) {
       _v.copy(state.headLookTarget);
       group.updateMatrixWorld();
