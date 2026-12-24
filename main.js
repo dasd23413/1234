@@ -1710,7 +1710,7 @@ function shopHTML() {
         <button class="primary" data-act="nextday" ${S.active ? 'disabled title="请先完成进行中的订单"' : ''}>打烊 (−${fmt(dailyRent())})</button>
       </div>
     </div>`;
-  const queueHtml = customers.length ? `<div class="queueBar">
+  const queueHtml = customers.length ? `<nav class="queueBar" aria-label="顾客队列">
     ${customers.map((item, idx) => {
       const isSel = c && item.cid === c.cid;
       if (item.kind === 'trade') {
@@ -1720,7 +1720,7 @@ function shopHTML() {
       const icat = catOf(item.category);
       return `<button class="qChip ${isSel ? 'active' : ''}" data-act="selectCust" data-cid="${item.cid}"><b>${idx + 1}. ${item.name}</b><span>${icat.name} · ${fmt(item.fee)}币</span></button>`;
     }).join('')}
-  </div>` : '';
+  </nav>` : '';
   return `
   <div class="shopTopCluster">
     <div class="evBanner">
@@ -1733,17 +1733,17 @@ function shopHTML() {
   </div>
   <div class="shopStageDock">
     ${queueHtml}
-    <div class="bubbleZone">${bubbleHtml}</div>
+    <section class="bubbleZone" aria-label="当前顾客">${bubbleHtml}</section>
   </div>
   <div class="shopBottomBar">
-    <div class="barNav">
+    <nav class="barNav" aria-label="经营功能">
       <button class="${shopDrawer === 'market' ? 'active' : ''}" data-act="drawer" data-tab="market">行情 ${S.goldPrice}</button>
       <button class="${shopDrawer === 'showcase' ? 'active' : ''}" data-act="drawer" data-tab="showcase">展柜 ${S.bars.length}/${S.showcase.length}</button>
       <button class="${shopDrawer === 'loan' ? 'active' : ''}${S.loan ? ' hasLoan' : ''}" data-act="drawer" data-tab="loan">${S.loan ? `待还 ${loanDaysLeft()}天` : '借钱'}</button>
       <button class="${shopDrawer === 'book' ? 'active' : ''}" data-act="drawer" data-tab="book">收藏</button>
       <button data-act="enterRecovery">回收 ${fmt(scrapSum, 1)}g</button>
       ${S.active ? `<button class="primary" data-act="resume">继续</button>` : ''}
-    </div>
+    </nav>
     <div class="barTools">
       <button class="closeDayBtn" data-act="nextday" ${S.active ? 'disabled title="请先完成进行中的订单"' : ''}>打烊 (−${fmt(dailyRent())})</button>
     </div>
