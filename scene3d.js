@@ -3374,11 +3374,11 @@ export function createScene3D(THREE, container, craft, CFG) {
       // 电动旋转抛光笔
       const polishing = inPolish && pointer && pointer.down && pointer.u != null;
       if (inPolish && craftRef) {
-        const polishCoverage = craftRef.polishMetrics ? clamp(craftRef.polishMetrics().coverage || 0, 0, 1) : 0;
         const sweep = time * 0.42;
         polishSweepLight.position.set(workGroup.position.x + Math.sin(sweep) * 4.8, GROUND + 7.2, workGroup.position.z + 4.8 + Math.cos(sweep) * 1.2);
         polishSweepLight.target.position.set(workGroup.position.x, workGroup.position.y + 0.28, workGroup.position.z);
-        polishSweepLight.intensity = 0.24 + polishCoverage * 0.34;
+        // 复用本帧已计算的反射强度，避免为了灯光额外重复扫描抛光网格。
+        polishSweepLight.intensity = 0.24 + Math.max(0, goldMat.envMapIntensity - 1.55) * 0.52;
       } else {
         polishSweepLight.intensity = 0;
       }
