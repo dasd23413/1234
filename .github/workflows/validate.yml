@@ -1,4 +1,4 @@
-name: Validate game JavaScript
+name: Validate game and showcase
 
 on:
   push:
@@ -8,11 +8,13 @@ on:
     paths:
       - '**.js'
       - 'package.json'
+      - 'tests/**'
       - '.github/workflows/validate.yml'
   pull_request:
     paths:
       - '**.js'
       - 'package.json'
+      - 'tests/**'
       - '.github/workflows/validate.yml'
 
 jobs:
@@ -25,3 +27,33 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: npm run build
+
+  showcase-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Start local game server
+        run: |
+          python3 -m http.server 8123 > /tmp/atelier-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8123/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/atelier-http.log
+          exit 1
+      - name: Test eight finished-jewelry categories in Chromium
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          BASE_URL: http://127.0.0.1:8123
+        run: node tests/showcase-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: showcase-smoke-screenshots
+          path: artifacts/showcase-smoke/
+          if-no-files-found: ignore
