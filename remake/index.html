@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#171310">
+<title>金匠小铺 · ATELIER AURUM 重制版</title>
+<meta name="description" content="沉浸式 3D 金匠工作室模拟经营：接单、熔炼、锻造、雕刻、镶嵌、抛光、交付。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23241b12'/%3E%3Ccircle cx='16' cy='19' r='8' fill='none' stroke='%23e8be6b' stroke-width='3.5'/%3E%3Cpath d='M16 3l4 6h-8z' fill='%23bfe3ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="vignette"></div>
+
+  <header id="topbar" class="hidden">
+    <div class="brand"><span class="brandEn">ATELIER AURUM</span><span class="brandZh">金匠小铺</span></div>
+    <div class="stats">
+      <span class="stat"><em>第</em><b id="sDay">1</b><em>日</em></span>
+      <span class="stat"><em>资金</em><b id="sCash">0</b></span>
+      <span class="stat"><em>声望</em><b id="sRep">0</b></span>
+      <span class="stat"><em>工具</em><b id="sTool">Lv1</b></span>
+    </div>
+    <div class="topBtns">
+      <button id="btnSound" class="iconBtn" type="button" title="音效开关">♪</button>
+      <button id="btnQuality" class="iconBtn" type="button" title="画质">画质</button>
+    </div>
+  </header>
+
+  <div id="stageHud" class="hidden">
+    <div class="stageTop">
+      <span id="stageName">熔炼浇铸</span>
+      <span id="stageSteps"></span>
+    </div>
+    <div class="gauge"><i id="gaugeBar"></i><u id="gaugeZone" class="hidden"></u></div>
+    <p id="stageHint"></p>
+  </div>
+
+  <button id="actionBtn" class="hidden" type="button">按住</button>
+
+  <section id="menu" class="overlay">
+    <div class="menuCard">
+      <p class="menuKicker">ATELIER AURUM · REMAKE</p>
+      <h1>金匠小铺</h1>
+      <p class="menuSub">一间有温度的工作室，一件亲手做完的首饰。</p>
+      <div class="menuBtns">
+        <button id="btnContinue" class="primaryBtn" type="button">继续经营</button>
+        <button id="btnNew" class="ghostBtn" type="button">新开一局</button>
+      </div>
+      <p id="menuSaveInfo" class="menuNote"></p>
+      <p class="menuNote dim">接单 → 熔炼 → 锻造 → 雕刻 / 镶嵌 → 抛光 → 交付 · 旧版存档只读迁移，不会被删除</p>
+    </div>
+  </section>
+
+  <section id="orderCard" class="sheet hidden">
+    <div class="sheetHead"><span id="ordCustomer">顾客</span><span id="ordDiff" class="diff"></span></div>
+    <p id="ordStory" class="story"></p>
+    <div class="ordGrid">
+      <div><em>品类</em><b id="ordCat">—</b></div>
+      <div><em>材质</em><b id="ordMetal">—</b></div>
+      <div><em>宝石</em><b id="ordGem">—</b></div>
+      <div><em>工序</em><b id="ordStages">—</b></div>
+      <div><em>材料成本</em><b id="ordCost">—</b></div>
+      <div><em>预计工费</em><b id="ordReward" class="gold">—</b></div>
+    </div>
+    <div class="sheetBtns">
+      <button id="btnDecline" class="ghostBtn" type="button">婉拒</button>
+      <button id="btnAccept" class="primaryBtn" type="button">接单开工</button>
+    </div>
+  </section>
+
+  <section id="resultCard" class="sheet hidden">
+    <div class="sheetHead"><span id="resTitle">交付完成</span><span id="resQuality" class="diff"></span></div>
+    <p id="resLine" class="story"></p>
+    <div class="ordGrid">
+      <div><em>综合评分</em><b id="resScore">—</b></div>
+      <div><em>工费收入</em><b id="resGross" class="gold">—</b></div>
+      <div><em>材料成本</em><b id="resCost">—</b></div>
+      <div><em>净收入</em><b id="resNet" class="gold">—</b></div>
+      <div><em>声望</em><b id="resRep">—</b></div>
+      <div><em>资金</em><b id="resCash">—</b></div>
+    </div>
+    <p id="resUnlock" class="unlock hidden"></p>
+    <div class="sheetBtns">
+      <button id="btnUpgrade" class="ghostBtn" type="button">升级工具</button>
+      <button id="btnNext" class="primaryBtn" type="button">迎下一位顾客</button>
+    </div>
+  </section>
+
+  <section id="dayCard" class="sheet hidden">
+    <div class="sheetHead"><span id="dayTitle">打烊了</span></div>
+    <p id="dayLine" class="story"></p>
+    <div class="sheetBtns">
+      <button id="btnNextDay" class="primaryBtn" type="button">开始新的一天</button>
+    </div>
+  </section>
+
+  <div id="toast" class="hidden"></div>
+  <div id="fatal" class="overlay hidden">
+    <div class="menuCard">
+      <h1 class="small">无法启动 3D</h1>
+      <p class="menuSub" id="fatalMsg">你的浏览器不支持 WebGL，或显卡驱动拒绝了渲染上下文。</p>
+      <p class="menuNote">可以换 Chrome / Edge 再试，或回到旧版继续游玩，存档不会受影响。</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
