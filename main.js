@@ -2427,8 +2427,12 @@ function doStrike(now, power = 0.55) {
   if (now - lastStrike < minGap) return;
   const gapSec = lastStrike > 0 ? (now - lastStrike) / 1000 : null;
   const r = craft.hammerStrike(pointer.u, pointer.v, pw, gapSec);
-  if (scene && scene.strike) scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw);
-  sfx.hammer(); haptic(heavy ? 22 : 10);
+  const impactFeedback = () => { sfx.hammer(); haptic(heavy ? 22 : 10); };
+  if (scene && scene.strike) {
+    // 3D 场景把音效/震动回调绑定到锤头接触帧；2D 兼容场景立即反馈。
+    scene.strike(pointer.u, pointer.v, { px: pointer.px, py: pointer.py, pz: pointer.pz }, pw, impactFeedback);
+    if (scene.dom && scene.dom.tagName === 'CANVAS' && !scene.renderer) impactFeedback();
+  } else impactFeedback();
   if (craft.hardness > 0.92) resetCombo(); else bumpCombo();
   lastStrike = now;
   if (r && r.heavy) hammerHeavyFlash = performance.now();
