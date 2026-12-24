@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 const scene = fs.readFileSync(new URL('../scene3d.js', import.meta.url), 'utf8');
 const expected = ['bangle', 'ring', 'stud', 'earring', 'pendant', 'necklace', 'lock', 'buddha'];
-const supportBlock = scene.match(/const displaySupports = \{\};([\\s\\S]*?)for \(const g of Object\.values\(displaySupports\)\)/);
+const supportBlock = scene.match(/const displaySupports = \{\};([\s\S]*?)for \(const g of Object\.values\(displaySupports\)\)/);
 assert.ok(supportBlock, 'category-specific display supports block exists');
 const actual = [...supportBlock[1].matchAll(/displaySupports\.(\w+)\s*=/g)].map(match => match[1]);
 for (const category of expected) assert.ok(actual.includes(category), 'missing display support: ' + category);
